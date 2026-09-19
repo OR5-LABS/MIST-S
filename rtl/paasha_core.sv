@@ -370,6 +370,10 @@ module paasha_core
   wire        mk_fault = is_cmkptr && !mk_ok;                // forge out of bounds
   wire        rt_fault = (is_capmem && !rt_ok) || mk_fault;  // the noose bites
 
+  // Address reported in mtval / the sticky cap-fault register. Register-tag ops
+  // and atomics address memory through rs1 rather than through mem_ea.
+  wire [XLEN-1:0] trap_addr = (rt_fault || (opcode == OP_AMO)) ? rs1_val : mem_ea;
+
   // pure-query bounds check for CCHECK (single byte at rs1_val, no width)
   wire [32:0] q_lo    = {1'b0, rs1_val};
   wire        ccheck_in = cap_valid && (q_lo >= cap_lo) && (q_lo < cap_hi);
@@ -494,6 +498,16 @@ module paasha_core
   wire [XLEN-1:0]  amo_addr_al = {rs1_val[XLEN-1:2], 2'b00};
   wire             sc_ok       = resv_valid && (resv_addr == amo_addr_al);
 
+  // The noose binds ATOMICS too. An AMO<op>.W / LR.W / SC.W is a load and a
+  // store, so the capability must bound it exactly like a plain load/store.
+  // Its address is the word-aligned rs1 (NOT mem_ea: for the AMO opcode
+  // instr[31:20] is funct5/aq/rl/rs2, so imm_i is meaningless), and the access
+  // is always a full naturally-aligned word. Same 33-bit wrap-safe compare.
+  wire [32:0] amo_lo     = {1'b0, amo_addr_al};
+  wire [32:0] amo_hi     = {1'b0, amo_addr_al} + 33'd4;      // exclusive top
+  wire        amo_cap_ok = cap_valid && (amo_lo >= cap_lo) && (amo_hi <= cap_hi);
+  wire        amo_fault  = is_amo && !amo_cap_ok;
+
   // op(old, rs2) written back on the AMO<op> store beat
   logic [XLEN-1:0] amo_res;
   always_comb unique case (amo_f5)
@@ -510,9 +524,11 @@ module paasha_core
   endcase
 
   // AMO memory strobes (asserted only in S_MEM):
-  wire amo_do_load  = (state == S_MEM) && is_amo &&
+  // (gated by amo_cap_ok: an out-of-capability atomic drives NOTHING on the bus,
+  //  exactly like a suppressed plain load/store)
+  wire amo_do_load  = (state == S_MEM) && is_amo && amo_cap_ok &&
                       (is_lr || (is_amo_rmw && !amo_b2));            // LR or RMW load beat
-  wire amo_do_store = (state == S_MEM) &&
+  wire amo_do_store = (state == S_MEM) && amo_cap_ok &&
                       ((is_sc && sc_ok) || (is_amo_rmw && amo_b2)); // SC(ok) or RMW store beat
 
   // AMO writeback: LR -> loaded word; SC -> 0/1; AMO<op> -> old word.
@@ -913,11 +929,11 @@ module paasha_core
           // Register-tag capmem ops trap identically when rt_fault (untagged
           // base register used as a pointer, OR out of the bounds capability);
           // their attempted pointer is rs1_val.
-          if (cap_fault || rt_fault) begin
+          if (cap_fault || rt_fault || amo_fault) begin
             mepc_r           <= pc;
-            mtval_r          <= rt_fault ? rs1_val : mem_ea;
+            mtval_r          <= trap_addr;
             mcause_r         <= {28'd0, CAUSE_CAP_FAULT};
-            cap_fault_addr   <= rt_fault ? rs1_val : mem_ea;
+            cap_fault_addr   <= trap_addr;
             cap_fault_sticky <= 1'b1;
             state            <= S_TRAP;
           end else if (is_amo_rmw && !amo_b2) begin

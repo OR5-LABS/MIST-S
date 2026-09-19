@@ -1,23 +1,49 @@
 #!/usr/bin/env bash
 # Build & run the Paasha RVFI self-checking testbench under Icarus.
-#   bash run_rvfi.sh            # normal run  -> RVFI: PASS
-#   bash run_rvfi.sh 1..5       # negative control for checker k -> RVFI: FAIL
+#   bash run_rvfi.sh            # normal run + all five negative controls
+#   bash run_rvfi.sh <NEG>      # one specific run: 0 = normal, 1..5 = controls
+#
+# With no argument the script runs all six cases and exits non-zero unless
+#   NEG=0    -> "RVFI: PASS"   (all five riscv-formal invariants hold)
+#   NEG=1..5 -> "RVFI: FAIL"   (each control corrupts one observed field and
+#                               MUST trip exactly the checker it targets)
+# so a checker that stopped being load-bearing fails the build instead of
+# quietly passing.
 set -euo pipefail
 cd "$(dirname "$0")"
+. tests/verdict.sh
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
 G=shared/gandiva/rtl
-NEG="${1:-0}"
+NEG="${1:-all}"
 
 # reuse the existing capability smoke hex (built by build.sh); build it if absent
 if [ ! -f programs/build/paasha_smoke.hex ]; then
-  echo "smoke hex missing -> building via build.sh"; bash build.sh >/dev/null 2>&1 || true
+  echo "smoke hex missing -> building via build.sh"
+  bash build.sh > /dev/null 2>&1 || true
+fi
+if [ ! -f programs/build/paasha_smoke.hex ]; then
+  echo "VERDICT: could not produce programs/build/paasha_smoke.hex"; exit 1
 fi
 
 echo "Building Paasha RVFI testbench..."
-"$IVL" -g2012 -I "$G" -I rtl -o sim/tb_paasha_rvfi \
+build_sim sim/tb_paasha_rvfi -g2012 -I "$G" -I rtl \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-  rtl/paasha_core.sv rtl/paasha_soc.sv tb/tb_paasha_rvfi.sv 2>&1 | grep -viE "sorry|warning" || true
+  rtl/paasha_core.sv rtl/paasha_soc.sv tb/tb_paasha_rvfi.sv
 
-echo "Running Paasha RVFI checker (NEG=$NEG)..."
-"$VVP" sim/tb_paasha_rvfi +IMEM="$(pwd)/programs/build/paasha_smoke.hex" +NEG="$NEG"
+HEX="$(pwd)/programs/build/paasha_smoke.hex"
+
+run_case() {  # $1 = NEG value
+  echo "Running Paasha RVFI checker (NEG=$1)..."
+  if [ "$1" = 0 ]; then
+    sim_expect_pass '^RVFI: PASS$' "$VVP" sim/tb_paasha_rvfi "+IMEM=$HEX" "+NEG=$1"
+  else
+    sim_expect_fail '^RVFI: FAIL' "$VVP" sim/tb_paasha_rvfi "+IMEM=$HEX" "+NEG=$1"
+  fi
+}
+
+if [ "$NEG" = all ]; then
+  for k in 0 1 2 3 4 5; do run_case "$k"; done
+else
+  run_case "$NEG"
+fi
