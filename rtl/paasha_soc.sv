@@ -55,8 +55,17 @@ module paasha_soc
     .retire_rd(retire_rd), .retire_rd_val(retire_rd_val)
   );
 
+  // ---- instruction fetch decode --------------------------------------------
+  // The fetch address is a full 32-bit address, so it has to be DECODED, not
+  // just truncated: indexing imem[] with imem_addr[14:2] alone would silently
+  // alias a fetch from the DRAM window back into IMEM (a jump to 0x8000_0000
+  // would fetch IMEM[0]). Fetch therefore sees the same two RAMs the data port
+  // does, which is also what lets code execute out of DRAM.
   wire [$clog2(IMEM_WORDS)-1:0] imem_idx = imem_addr[$clog2(IMEM_WORDS)+1:2];
-  assign imem_rdata = imem[imem_idx];
+  wire fetch_in_dram = (imem_addr >= DRAM_BASE) && (imem_addr < DRAM_BASE + DRAM_WORDS*4);
+  wire [$clog2(DRAM_WORDS)-1:0] fetch_dram_idx =
+        imem_addr[$clog2(DRAM_WORDS)+1:2] - DRAM_BASE[$clog2(DRAM_WORDS)+1:2];
+  assign imem_rdata = fetch_in_dram ? dram[fetch_dram_idx] : imem[imem_idx];
 
   // ---- data memory decode --------------------------------------------------
   wire in_dram = (dmem_addr >= DRAM_BASE) && (dmem_addr < DRAM_BASE + DRAM_WORDS*4);
@@ -73,20 +82,31 @@ module paasha_soc
   assign tohost    = tohost_r;
   assign tohost_we = tohost_we_r;
 
-  wire [XLEN-1:0] cur_word = dram[dram_idx];
-  wire [XLEN-1:0] merged_word = {
-    dmem_be[3] ? dmem_wdata[31:24] : cur_word[31:24],
-    dmem_be[2] ? dmem_wdata[23:16] : cur_word[23:16],
-    dmem_be[1] ? dmem_wdata[15:8]  : cur_word[15:8],
-    dmem_be[0] ? dmem_wdata[7:0]   : cur_word[7:0]
-  };
+  // byte-enable merge of the store data over the word currently held
+  function automatic logic [XLEN-1:0] merge_be(input logic [XLEN-1:0] cur);
+    merge_be = {
+      dmem_be[3] ? dmem_wdata[31:24] : cur[31:24],
+      dmem_be[2] ? dmem_wdata[23:16] : cur[23:16],
+      dmem_be[1] ? dmem_wdata[15:8]  : cur[15:8],
+      dmem_be[0] ? dmem_wdata[7:0]   : cur[7:0]
+    };
+  endfunction
+
+  wire [XLEN-1:0] cur_dram = dram[dram_idx];
+  wire [XLEN-1:0] cur_imem = imem[imem_didx];
 
   always_ff @(posedge clk) begin
     tohost_we_r <= 1'b0;
     if (rst) begin
       tohost_r <= 32'h0;
     end else if (dmem_we) begin
-      if (in_dram) dram[dram_idx] <= merged_word;
+      if (in_dram) dram[dram_idx] <= merge_be(cur_dram);
+      // The data port READS the IMEM region (see dmem_rdata above), so it must
+      // WRITE it too: this is one unified RAM seen through two ports, and a
+      // store that lands here used to be silently swallowed. Making it stick
+      // also lets self-modifying code (Zifencei) work, since the fetch port
+      // reads the same array combinationally.
+      else if (in_imem) imem[imem_didx] <= merge_be(cur_imem);
       else if (dmem_addr == TOHOST_ADDR) begin
         tohost_r <= dmem_wdata; tohost_we_r <= 1'b1;
       end

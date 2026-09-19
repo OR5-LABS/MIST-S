@@ -185,6 +185,39 @@ br2_ok:
     lw   s6, 0(s4)                        # (6e) load back through re-tagged cap
     bne  s6, s5, fail                     # must still be 0xABADCAFE (sentinel)
 
+    # ---- (7) THE NOOSE ON ATOMICS: an OOB AMO must be suppressed too -------
+    # An AMO<op>.W is BOTH a load and a store, so the capability must bound it
+    # exactly like a plain load/store does. Pre-seed a DRAM word through a wide
+    # cap, narrow the cap so that word is OOB, aim AMOSWAP.W and AMOADD.W at it,
+    # then widen again and read back.
+    #   (7a) the memory word must be untouched (still the sentinel), and
+    #   (7b) the AMO's rd must be untouched, because a trapped op makes no
+    #        register write -- an AMO that slipped past the check would have
+    #        written the OLD memory word into rd.
+    li   a2, 0x80000000
+    li   a3, 0x8000               # wide cap = [0x80000000, 0x80008000)
+    .insn r 0x0B, 0, 0, x0, a2, a3
+    li   s0, 0x80002100
+    li   s1, 0x5EED0007           # sentinel
+    sw   s0, 0(s0)                # (scratch write to prove the addr is writable)
+    sw   s1, 0(s0)                # in-bounds -> committed
+    li   a2, 0x80000000
+    li   a3, 0x1000               # narrow cap: 0x80002100 is now OOB
+    .insn r 0x0B, 0, 0, x0, a2, a3
+    li   s2, 0xDEAD0001           # the AMO operand that must NOT land
+    li   s8, 0x11112222           # marker parked in both AMO destinations
+    mv   s9, s8
+    mv   s10, s8
+    amoswap.w s9,  s2, (s0)       # OOB -> must be SUPPRESSED + trap-resume
+    amoadd.w  s10, s2, (s0)       # OOB -> must be SUPPRESSED + trap-resume
+    li   a2, 0x80000000
+    li   a3, 0x8000               # widen the cap again to read the word back
+    .insn r 0x0B, 0, 0, x0, a2, a3
+    lw   s3, 0(s0)
+    bne  s3, s1, fail             # (7a) memory untouched -> still the sentinel
+    bne  s9, s8, fail             # (7b) amoswap rd untouched
+    bne  s10, s8, fail            # (7b) amoadd  rd untouched
+
     # ---- all checks passed: report PASS -----------------------------------
     li   a2, 0x00000000
     li   a3, 0xFFFFFFFF           # widen cap so tohost store is in-bounds
