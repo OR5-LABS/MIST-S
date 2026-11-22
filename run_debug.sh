@@ -16,7 +16,6 @@ build_sim sim/tb_mist_s_debug -g2012 -DRISCV_DEBUG -I "$G" -I rtl \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
   rtl/mist_s_core.sv tb/tb_mist_s_debug.sv
-ln -sf tb_mist_s_debug sim/tb_paasha_debug 2>/dev/null || true
 
 echo "Running MIST-S debug TB..."
 sim_expect_pass '^DEBUG: PASS$' "$VVP" sim/tb_mist_s_debug

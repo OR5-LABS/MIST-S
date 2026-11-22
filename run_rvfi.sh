@@ -30,7 +30,6 @@ build_sim sim/tb_mist_s_rvfi -g2012 -I "$G" -I rtl \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
   rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s_rvfi.sv
-ln -sf tb_mist_s_rvfi sim/tb_paasha_rvfi 2>/dev/null || true
 
 HEX="$(pwd)/programs/build/mist_s_smoke.hex"
 

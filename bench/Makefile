@@ -16,7 +16,7 @@ V_BUILD_DIR := $(BUILD_DIR)/verilator
 SIM_DIR     := $(ROOT_DIR)/sim
 RESULTS_DIR := $(BENCH_DIR)/results
 MISTS_RESULTS := $(RESULTS_DIR)/mist_s
-PAASHA_RESULTS := $(MISTS_RESULTS)
+MIST_S_RESULTS := $(MISTS_RESULTS)
 
 COREMARK_SRC := $(BENCH_DIR)/coremark/upstream
 
@@ -86,10 +86,10 @@ VERILATOR_CPP := verilator/main.cpp
 
 SIM_BIN := $(V_BUILD_DIR)/Vbench_top
 
-.PHONY: verilator verilator-mist-s verilator-paasha
+.PHONY: verilator verilator-mist-s verilator-mist_s
 verilator: $(SIM_BIN)
 verilator-mist-s: $(SIM_BIN)
-verilator-paasha: $(SIM_BIN)
+verilator-mist_s: $(SIM_BIN)
 
 $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SIM_DIR)
 	@echo "[VERILATOR] Building MIST-S simulation model..."
@@ -199,27 +199,27 @@ $(DHRYSTONE_ELF): $(DHRYSTONE_SRCS) $(CRT0)
 # ---- Run Targets ------------------------------------------------------------
 TIMEOUT_CYCLES ?= 2000000000
 
-.PHONY: run-coremark run-mist-s-coremark run-paasha-coremark
+.PHONY: run-coremark run-mist-s-coremark run-mist_s-coremark
 run-coremark: run-mist-s-coremark
 run-mist-s-coremark: $(SIM_BIN) $(COREMARK_HEX) | $(MISTS_RESULTS) $(RESULTS_DIR)
 	@echo "[RUN/MIST-S] CoreMark..."
 	set -o pipefail; $(SIM_BIN) --hex $(COREMARK_HEX) --name coremark \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MISTS_RESULTS)/coremark.log
-run-paasha-coremark: run-mist-s-coremark
+run-mist_s-coremark: run-mist-s-coremark
 
-.PHONY: run-dhrystone run-mist-s-dhrystone run-paasha-dhrystone
+.PHONY: run-dhrystone run-mist-s-dhrystone run-mist_s-dhrystone
 run-dhrystone: run-mist-s-dhrystone
 run-mist-s-dhrystone: $(SIM_BIN) $(DHRYSTONE_HEX) | $(MISTS_RESULTS) $(RESULTS_DIR)
 	@echo "[RUN/MIST-S] Dhrystone..."
 	set -o pipefail; $(SIM_BIN) --hex $(DHRYSTONE_HEX) --name dhrystone \
 	    --max-cycles $(TIMEOUT_CYCLES) \
 	    | tee $(MISTS_RESULTS)/dhrystone.log
-run-paasha-dhrystone: run-mist-s-dhrystone
+run-mist_s-dhrystone: run-mist-s-dhrystone
 
-.PHONY: run-mist-s run-paasha run-all
+.PHONY: run-mist-s run-mist_s run-all
 run-mist-s: run-mist-s-coremark run-mist-s-dhrystone
-run-paasha: run-mist-s
+run-mist_s: run-mist-s
 run-all: run-mist-s
 
 $(RESULTS_DIR):
