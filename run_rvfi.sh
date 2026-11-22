@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & run the Paasha RVFI self-checking testbench under Icarus.
+# Build & run the MIST-S RVFI self-checking testbench under Icarus.
 #   bash run_rvfi.sh            # normal run + all five negative controls
 #   bash run_rvfi.sh <NEG>      # one specific run: 0 = normal, 1..5 = controls
 #
@@ -17,28 +17,29 @@ G=shared/gandiva/rtl
 NEG="${1:-all}"
 
 # reuse the existing capability smoke hex (built by build.sh); build it if absent
-if [ ! -f programs/build/paasha_smoke.hex ]; then
+if [ ! -f programs/build/mist_s_smoke.hex ]; then
   echo "smoke hex missing -> building via build.sh"
   bash build.sh > /dev/null 2>&1 || true
 fi
-if [ ! -f programs/build/paasha_smoke.hex ]; then
-  echo "VERDICT: could not produce programs/build/paasha_smoke.hex"; exit 1
+if [ ! -f programs/build/mist_s_smoke.hex ]; then
+  echo "VERDICT: could not produce programs/build/mist_s_smoke.hex"; exit 1
 fi
 
-echo "Building Paasha RVFI testbench..."
-build_sim sim/tb_paasha_rvfi -g2012 -I "$G" -I rtl \
+echo "Building MIST-S RVFI testbench..."
+build_sim sim/tb_mist_s_rvfi -g2012 -I "$G" -I rtl \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-  rtl/paasha_core.sv rtl/paasha_soc.sv tb/tb_paasha_rvfi.sv
+  rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s_rvfi.sv
+ln -sf tb_mist_s_rvfi sim/tb_paasha_rvfi 2>/dev/null || true
 
-HEX="$(pwd)/programs/build/paasha_smoke.hex"
+HEX="$(pwd)/programs/build/mist_s_smoke.hex"
 
 run_case() {  # $1 = NEG value
-  echo "Running Paasha RVFI checker (NEG=$1)..."
+  echo "Running MIST-S RVFI checker (NEG=$1)..."
   if [ "$1" = 0 ]; then
-    sim_expect_pass '^RVFI: PASS$' "$VVP" sim/tb_paasha_rvfi "+IMEM=$HEX" "+NEG=$1"
+    sim_expect_pass '^RVFI: PASS$' "$VVP" sim/tb_mist_s_rvfi "+IMEM=$HEX" "+NEG=$1"
   else
-    sim_expect_fail '^RVFI: FAIL' "$VVP" sim/tb_paasha_rvfi "+IMEM=$HEX" "+NEG=$1"
+    sim_expect_fail '^RVFI: FAIL' "$VVP" sim/tb_mist_s_rvfi "+IMEM=$HEX" "+NEG=$1"
   fi
 }
 

@@ -1,4 +1,4 @@
-# tests/verdict.sh — shared PASS/FAIL gate for the Paasha test scripts.
+# tests/verdict.sh — shared PASS/FAIL gate for the MIST-S test scripts.
 #
 # Icarus testbenches almost always end with $finish, so vvp exits 0 whether the
 # run passed, failed, timed out or never reached a verdict at all. Every test
