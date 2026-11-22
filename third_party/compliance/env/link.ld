@@ -1,6 +1,6 @@
-/* link.ld — riscv-tests "p" environment layout for the PAASHA SoC.
+/* link.ld — riscv-tests "p" environment layout for the MIST-S SoC.
 
-   paasha_soc is split-memory: instruction fetch comes only from IMEM at 0x0,
+   mist_s_soc is split-memory: instruction fetch comes only from IMEM at 0x0,
    and the data port can READ from IMEM but can only WRITE to DRAM at
    0x8000_0000. The official ISA tests write to their .data area (sw/sb/sh/amo
    cases store into tdat), so every writable section has to live in DRAM.

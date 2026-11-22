@@ -1,8 +1,8 @@
 <p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
 
-# Paasha
+# MIST-S
 
-**Capability-security RV32IMAC core**. Part of the OR5 Labs AstraV core family.
+**Capability-security RV32IMAC core**. Part of the OR5 Labs core family.
 
 [![CI](https://github.com/OR5-LABS/paasha/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/paasha/actions/workflows/ci.yml)
 
