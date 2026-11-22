@@ -220,7 +220,7 @@ MIST-S/
 │   ├── mist_s_core.sv          multi-cycle RV32IMAC datapath & capability FSM
 │   └── mist_s_soc.sv           simulation SoC wrapper (IMEM, DRAM, tohost)
 ├── shared/                     stateless math leaf cells & packages
-│   └── gandiva/rtl/            gandiva_pkg.sv, alu, muldiv, regfile, immgen, rvc
+│   └── three_sipp_esr/rtl/            gandiva_pkg.sv, alu, muldiv, regfile, immgen, rvc
 ├── tb/                         testbenches (tb_mist_s.sv, tb_mist_s_debug.sv, tb_mist_s_rvfi.sv, tb_mist_s_regtag.sv)
 ├── third_party/
 │   └── compliance/             official Berkeley RISC-V ISA tests & environment

@@ -17,7 +17,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . tests/verdict.sh
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 TC="${RISCV_TC:-}"
 GCC=""
 OBJCOPY=""

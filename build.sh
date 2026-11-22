@@ -23,7 +23,7 @@ IVL="${IVERILOG:-iverilog}"
 VVP="${VVP:-vvp}"
 PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 ACTION="${1:-sim}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 
 # ---- Toolchain Auto-Detection ----------------------------------------------
 TC="${RISCV_TC:-}"
