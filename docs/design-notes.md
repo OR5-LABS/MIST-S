@@ -4,7 +4,7 @@
 
 **Capability-security RV32IMAC core**. Part of the OR5 Labs core family.
 
-[![CI](https://github.com/OR5-LABS/paasha/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/paasha/actions/workflows/ci.yml)
+[![CI](https://github.com/OR5-LABS/mist_s/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_s/actions/workflows/ci.yml)
 
 > **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
 

@@ -106,14 +106,12 @@ build_smoke() {
     -T shared/sw/link.ld programs/mist_s_smoke.S -o programs/build/mist_s_smoke.elf
   "$OBJCOPY" -O binary -j .text programs/build/mist_s_smoke.elf programs/build/mist_s_smoke.bin
   "$PYTHON" sw/bin2hex.py programs/build/mist_s_smoke.bin programs/build/mist_s_smoke.hex
-  cp programs/build/mist_s_smoke.hex programs/build/paasha_smoke.hex 2>/dev/null || true
 
   echo "Building MIST-S SoC (mist_s_core capability engine)..."
   build_sim sim/tb_mist_s -g2012 -I "$G" -I rtl \
     "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
     "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
     rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s.sv
-  ln -sf tb_mist_s sim/tb_paasha 2>/dev/null || true
 
   echo "Running MIST-S capability smoke..."
   sim_expect_pass '^\[TB\] PASS$' \

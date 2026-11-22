@@ -54,14 +54,12 @@ mkdir -p sim programs/build
 "$OBJCOPY" -O binary -j .text programs/build/mist_s_regtag.elf programs/build/mist_s_regtag.bin
 PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 "$PYTHON" shared/sw/bin2hex.py programs/build/mist_s_regtag.bin programs/build/mist_s_regtag.hex
-cp programs/build/mist_s_regtag.hex programs/build/paasha_regtag.hex 2>/dev/null || true
 
 echo "Building MIST-S register-tag directed test..."
 build_sim sim/tb_mist_s_regtag -g2012 -I "$G" -I rtl \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
   "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
   rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s_regtag.sv
-ln -sf tb_mist_s_regtag sim/tb_paasha_regtag 2>/dev/null || true
 
 HEX="$(pwd)/programs/build/mist_s_regtag.hex"
 

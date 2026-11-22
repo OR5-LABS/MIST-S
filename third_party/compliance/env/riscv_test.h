@@ -32,7 +32,6 @@
 #define TESTNUM gp
 
 #define MIST_S_TOHOST 0x20000000
-#define PAASHA_TOHOST MIST_S_TOHOST
 
 // ISA selectors appear as bare leading tokens in the upstream test bodies.
 // MIST-S always executes in machine mode, which can run the U/M test code, so

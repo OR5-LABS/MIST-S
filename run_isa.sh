@@ -103,7 +103,6 @@ if ! "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_s_isa \
   grep -viE "sorry|warning" "$OUT/build.log" || true
   echo "iverilog failed to build tb_mist_s_isa (see $OUT/build.log)"; exit 1
 fi
-ln -sf tb_mist_s_isa sim/tb_paasha_isa 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
 # build_one <suite> <test> <src> <elf-prefix> -> 0 on success
