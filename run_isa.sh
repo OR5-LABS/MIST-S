@@ -53,7 +53,7 @@ if [[ -z "$GCC" ]]; then
   exit 1
 fi
 PY="${PYTHON:-python3}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 CMP=third_party/compliance
 ENVDIR=$CMP/env
 SUITES="${*:-rv32ui rv32um rv32ua rv32uc rv32mi}"
