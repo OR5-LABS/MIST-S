@@ -14,7 +14,7 @@
 
 A compact, fully verified **RV32IMAC** capability-security processor core in synthesizable SystemVerilog. Built around a deterministic multi-cycle state machine with zero pipeline or hazard overhead, it targets memory-safe embedded systems, capability-based secure enclaves, tamper-resistant control planes, and resource-constrained FPGA soft-cores.
 
-![diagram](diagram.svg)
+<!-- Architectural diagram on hold per project roadmap -->
 
 ---
 
@@ -32,27 +32,28 @@ A compact, fully verified **RV32IMAC** capability-security processor core in syn
 | **Timer** | Integrated hardware CLINT (`mtime` at `0x0200_BFF8`, `minstret` at `0x0200_BFF0`) |
 | **Debug** | RISC-V Abstract Debug Port (`-DRISCV_DEBUG`) with halt, resume, and GPR access |
 | **Arch Compliance** | Official RISC-V Architectural Test Suites (`riscv-tests` user-mode) |
-| **Target FPGA** | Artix-7 100T (Digilent Arty A7) |
+| **Simulation Engine** | Cycle-accurate Verilator 5.x harness + Icarus Verilog |
+| **Target FPGA** | AMD Xilinx Artix-7 100T (Digilent Arty A7) |
 
 ---
 
 ## Features
 
-- **Predictable, Zero-Hazard Execution:** Single instruction walks a deterministic FSM (`FETCH` → `DECODE` → `EXEC` → `MEM` → `WB`) with zero pipeline hazards and no forwarding complexity
-- **Hardware-Enforced In-Pipeline Capability Bounds:** Every data memory access (loads, stores, atomics) is checked in hardware against an architectural `{cap_base, cap_len}` register pair inside the core. Out-of-bounds or untagged accesses are suppressed and trigger a precise capability-fault trap, while in-bounds accesses proceed with zero cycle penalty
-- **Register Capability Tags:** 32 shadow capability tag bits bound pointers held in general-purpose registers `x0`–`x31`. Custom instructions (`CMKPTR`, `CLDCAP`, `CSTCAP`) mint, query, and enforce pointer provenance against pointer corruption and forging
-- **Complete RV32A Atomics:** Full hardware support for load-reserved (`LR.W`), store-conditional (`SC.W`), and all nine atomic memory operations (`AMOSWAP.W`, `AMOADD.W`, `AMOAND.W`, `AMOOR.W`, `AMOXOR.W`, `AMOMIN.W`, `AMOMAX.W`, `AMOMINU.W`, `AMOMAXU.W`) executed as atomic 2-beat read-modify-write sequences in the `MEM` stage
-- **Full RV32C Compressed Instruction Support:** 16-bit compressed instructions are decoded combinationally in fetch; PC advances by 2 or 4. Word-straddling 32-bit instructions are fetched over an extra beat (`S_FETCH2`) without pipeline stalls
-- **Hardware-Resolved Misalignment:** Unaligned memory accesses complete transparently in hardware as two consecutive bus beats without raising software trap overhead
-- **RISC-V Abstract Debug Port:** Debug port (`-DRISCV_DEBUG`) supporting halt, resume, and register inspection (`x0`–`x31`)
-- **RISC-V Formal Interface (RVFI):** Built-in formal interface signals for retirement verification, fully validated with positive and negative controls
-- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, tested and verified across Icarus Verilog, Verilator, and Vivado
+- **Predictable, Zero-Hazard Execution:** Single instruction walks a deterministic FSM (`FETCH` → `DECODE` → `EXEC` → `MEM` → `WB`) with zero pipeline hazards and no forwarding complexity.
+- **Hardware-Enforced In-Pipeline Capability Bounds:** Every data memory access (loads, stores, atomics) is checked in hardware against an architectural `{cap_base, cap_len}` register pair inside the core. Out-of-bounds or untagged accesses are suppressed and trigger a precise capability-fault trap, while in-bounds accesses proceed with zero cycle penalty.
+- **Register Capability Tags:** 32 shadow capability tag bits bound pointers held in general-purpose registers `x0`–`x31`. Custom instructions (`CMKPTR`, `CLDCAP`, `CSTCAP`) mint, query, and enforce pointer provenance against pointer corruption and forging.
+- **Complete RV32A Atomics:** Full hardware support for load-reserved (`LR.W`), store-conditional (`SC.W`), and all nine atomic memory operations (`AMOSWAP.W`, `AMOADD.W`, `AMOAND.W`, `AMOOR.W`, `AMOXOR.W`, `AMOMIN.W`, `AMOMAX.W`, `AMOMINU.W`, `AMOMAXU.W`) executed as atomic 2-beat read-modify-write sequences in the `MEM` stage.
+- **Full RV32C Compressed Instruction Support:** 16-bit compressed instructions are decoded combinationally in fetch; PC advances by 2 or 4. Word-straddling 32-bit instructions are fetched over an extra beat (`S_FETCH2`) without pipeline stalls.
+- **Hardware-Resolved Misalignment:** Unaligned memory accesses complete transparently in hardware as two consecutive bus beats without raising software trap overhead.
+- **RISC-V Abstract Debug Port:** Debug port (`-DRISCV_DEBUG`) supporting halt, resume, and register inspection (`x0`–`x31`).
+- **RISC-V Formal Interface (RVFI):** Built-in formal interface signals for retirement verification, fully validated with positive and negative controls.
+- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, tested and verified across Icarus Verilog, Verilator, and Vivado.
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
 
 | Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -76,10 +77,10 @@ Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg3
 
 Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32imac -mabi=ilp32`.
 
-| Benchmark | Result |
-| :--- | :--- |
-| **CoreMark 1.0** (10 iterations) | **0.7043 CoreMark/MHz** (1,419,839 cycles/iter, CRC valid) |
-| **Dhrystone 2.1** (1,000 runs) | **0.250 DMIPS/MHz** (440 Dhrystones/sec/MHz, CPI = 4.615) |
+| Benchmark | Workload | Status | Result / Metric |
+| :--- | :--- | :---: | :--- |
+| **CoreMark 1.0** | 10 iterations | **PASS** | **0.7043 CoreMark/MHz** (1,419,839 cycles/iter, CRC valid) |
+| **Dhrystone 2.1** | 1,000 runs | **PASS** | **0.250 DMIPS/MHz** (440 Dhrystones/sec/MHz, CPI = 4.615) |
 
 ```bash
 # Run CoreMark simulation
@@ -91,6 +92,8 @@ cd dhrystone && ./run_dhrystone.sh
 # Run Full Benchmark Suite + Markdown Report
 make bench
 ```
+
+Full methodology, environment parameters, and run reproduction steps: **[benchmark.md](benchmark.md)**.
 
 ---
 
@@ -116,6 +119,7 @@ A single top-level **Makefile** covers the most common workflows. For fine-grain
 
 ```bash
 make              # compile core RTL + run self-checking capability smoke test
+make sim          # run self-checking capability smoke test
 make debug        # Abstract Debug Port verification
 make regtag       # register-tag capability suite (nominal + 2 negative controls)
 make rvfi         # RISC-V Formal Interface trace verification (nominal + 5 controls)
@@ -207,6 +211,7 @@ MIST-S implements architectural capability-based security inspired by the CHERI 
 ```
 MIST-S/
 ├── Makefile                    top-level build & test entry point
+├── README.md                   core overview, specifications, and documentation
 ├── build.sh                    fine-grained simulation & test driver
 ├── run_tests.sh                automated regression runner (checks against tests/expected.txt)
 ├── run_isa.sh                  official riscv-tests ISA suite runner
@@ -215,12 +220,11 @@ MIST-S/
 ├── run_rvfi.sh                 RVFI formal interface test runner
 ├── tests_report.md             comprehensive verification & test report
 ├── benchmark.md                detailed performance benchmarks (CoreMark, Dhrystone)
-├── diagram.svg                 vector architecture & FSM diagram
 ├── rtl/                        core synthesizable RTL
 │   ├── mist_s_core.sv          multi-cycle RV32IMAC datapath & capability FSM
 │   └── mist_s_soc.sv           simulation SoC wrapper (IMEM, DRAM, tohost)
 ├── shared/                     stateless math leaf cells & packages
-│   └── three_sipp_esr/rtl/            gandiva_pkg.sv, alu, muldiv, regfile, immgen, rvc
+│   └── three_sipp_esr/rtl/     shared leaf cells (ALU, MulDiv, RegFile, ImmGen, RVC)
 ├── tb/                         testbenches (tb_mist_s.sv, tb_mist_s_debug.sv, tb_mist_s_rvfi.sv, tb_mist_s_regtag.sv)
 ├── third_party/
 │   └── compliance/             official Berkeley RISC-V ISA tests & environment
