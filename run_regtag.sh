@@ -57,8 +57,8 @@ PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 
 echo "Building MIST-S register-tag directed test..."
 build_sim sim/tb_mist_s_regtag -g2012 -I "$G" -I rtl \
-  "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-  "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+  "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s_regtag.sv
 
 HEX="$(pwd)/programs/build/mist_s_regtag.hex"

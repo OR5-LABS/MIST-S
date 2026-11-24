@@ -13,10 +13,10 @@
 //   tohost 0x2000_0000
 //   DRAM   0x8000_0000 – 0x8000_FFFF  (64 KB)
 // =============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module bench_top
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 16384,   // 64 KB
   parameter int unsigned DRAM_WORDS = 16384,   // 64 KB
