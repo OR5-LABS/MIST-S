@@ -9,7 +9,7 @@
 //     op(old,rs2) back). SC.W succeeds only while the reservation is still
 //     valid and matches. Decoded from the AMO opcode 0101111 (funct3=010).
 //   * 'C' (compressed): 16-bit instructions are expanded to 32-bit by the shared
-//     stateless gandiva_rvc leaf in the fetch path, so the rest of the multi-
+//     stateless three_sipp_esr_rvc leaf in the fetch path, so the rest of the multi-
 //     cycle datapath is untouched. PC advances by 2 for a compressed instruction
 //     and by 4 otherwise. A 32-bit instruction whose two halfwords straddle a
 //     word boundary (its low half is the HIGH halfword of the word containing
@@ -45,10 +45,10 @@
 //
 // Interface matches the family tohost/mem convention so mist_s_soc can host it.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_s_core
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 (
   input  logic              clk,
   input  logic              rst,
@@ -214,7 +214,7 @@ module mist_s_core
   wire [6:0] funct7 = instr_r[31:25];
 
   wire [XLEN-1:0] imm_i, imm_s, imm_b, imm_u, imm_j;
-  gandiva_immgen u_imm (
+  three_sipp_esr_immgen u_imm (
     .instr(instr_r), .imm_i(imm_i), .imm_s(imm_s),
     .imm_b(imm_b), .imm_u(imm_u), .imm_j(imm_j)
   );
@@ -236,7 +236,7 @@ module mist_s_core
 `else
   wire  [4:0]      rf_ra1 = rs1;
 `endif
-  gandiva_regfile #(.WRITE_FIRST(0)) u_rf (
+  three_sipp_esr_regfile #(.WRITE_FIRST(0)) u_rf (
     .clk(clk), .ra1(rf_ra1), .ra2(rs2), .rd1(rs1_val), .rd2(rs2_val),
     .we(rf_we), .wa(rf_wa), .wd(rf_wd)
   );
@@ -323,7 +323,7 @@ module mist_s_core
   end
 
   wire [XLEN-1:0] alu_y;
-  gandiva_alu u_alu (.op(alu_op), .a(alu_a), .b(alu_b), .y(alu_y));
+  three_sipp_esr_alu u_alu (.op(alu_op), .a(alu_a), .b(alu_b), .y(alu_y));
 
   // effective data address for loads/stores
   wire [XLEN-1:0] mem_ea = rs1_val + (is_store ? imm_s : imm_i);
@@ -419,7 +419,7 @@ module mist_s_core
       default: md_op = MD_REMU;
     endcase
   end
-  gandiva_muldiv u_md (
+  three_sipp_esr_muldiv u_md (
     .clk(clk), .rst(rst), .start(md_start), .op(md_op),
     .a(rs1_val), .b(rs2_val), .busy(md_busy), .done(md_done),
     .result(md_result)
@@ -710,7 +710,7 @@ module mist_s_core
   //       imem_rdata[31:0] (no straddle).
   //     * pc[1]==1: low half = imem_rdata[31:16]. If 32-bit, its high half is in
   //       the NEXT word (straddle) — fetched in S_FETCH2.
-  //   A compressed (low half [1:0]!=11) instruction is expanded by gandiva_rvc.
+  //   A compressed (low half [1:0]!=11) instruction is expanded by three_sipp_esr_rvc.
   // ==========================================================================
   logic [15:0] fetch_lo_r;      // latched low halfword across a straddle fetch
   wire  [15:0] fetch_hw   = pc[1] ? imem_rdata[31:16] : imem_rdata[15:0];
@@ -720,7 +720,7 @@ module mist_s_core
   // decompressor (stateless shared leaf) on the fetched low halfword
   wire [31:0]  decomp32;
   wire         decomp_is_c, decomp_illegal;
-  gandiva_rvc u_rvc (
+  three_sipp_esr_rvc u_rvc (
     .instr16(fetch_hw), .instr32(decomp32),
     .is_compressed(decomp_is_c), .decomp_illegal(decomp_illegal)
   );

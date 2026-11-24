@@ -65,7 +65,7 @@ Executed via `./run_isa.sh`. Evaluated against the official RISC-V architectural
 | `rv32ua-lrsc`     | Load-reserved / Store-conditional pair | **PASS** |
 
 ### Compressed Instructions (`rv32uc`) Detail
-- `rv32uc-rvc`: All RVC compressed forms (C.ADDI, C.LW, C.SW, C.J, etc.) pass via fetch-stage decompressor (`gandiva_rvc`).
+- `rv32uc-rvc`: All RVC compressed forms (C.ADDI, C.LW, C.SW, C.J, etc.) pass via fetch-stage decompressor (`three_sipp_esr_rvc`).
 
 ### Negative Control
 - Corrupted `rv32ui/add` test case 2 correctly reports `tohost = 0x0000_0005`, confirming the simulation harness actively executes test bodies rather than falling through.

@@ -96,8 +96,8 @@ skip_reason() {
 # ---------------------------------------------------------------------------
 echo "== Building tb_mist_s_isa =="
 if ! "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_s_isa \
-      "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_regfile.sv" \
-      "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+      "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+      "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
       rtl/mist_s_core.sv rtl/mist_s_soc.sv tb/tb_mist_s_isa.sv \
       > "$OUT/build.log" 2>&1; then
   grep -viE "sorry|warning" "$OUT/build.log" || true
