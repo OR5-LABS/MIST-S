@@ -53,26 +53,11 @@ A compact, fully verified **RV32IMAC** capability-security processor core in syn
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
 
-| Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **MIST-S Core (RV32IMAC + Capability)** | 2,940 | 825 | 4 | 0 | — |
-| **Full SoC (Core + CLINT + Memories + Tohost)** | 3,380 | 1,280 | 4 | 32 | Digilent Arty A7 |
-
-### Core Hierarchical Utilization Breakdown
-
-| Sub-Module / Unit | Description | LUTs (FFs) | DSPs |
-| :--- | :--- | :---: | :---: |
-| `mist_s_core` | Multi-Cycle Datapath, Control FSM & Capability Engine | 1,420 (588 FFs) | 0 |
-| `gandiva_regfile` | GPR File (32×32-bit `x0`–`x31`) + Shadow Tag Array | 710 (0 FFs) | 0 |
-| `gandiva_muldiv` | 32-bit Iterative Multiply & Divide Engine | 437 (237 FFs) | 4 |
-| `gandiva_alu` | 32-bit Arithmetic Logic Unit & Comparators | 210 (0 FFs) | 0 |
-| `gandiva_rvc` | Combinational 16-bit RVC Instruction Decompressor | 115 (0 FFs) | 0 |
-| `gandiva_immgen` | Immediate Generator (I, S, B, U, J, RVC formats) | 48 (0 FFs) | 0 |
-
----
-
+| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MIST-S Core (OOC)** | **2,677** | 2,629 | 48 | **1,026** | **12** | **0** | **4.2%** |
 ## Benchmark Metrics
 
 Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32imac -mabi=ilp32`.
