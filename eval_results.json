@@ -1,0 +1,68 @@
+{
+  "core": "MIST-S",
+  "description": "Capability-security multi-cycle RV32IMAC core with register-tag memory protection",
+  "verification_status": "PASS",
+  "regression": {
+    "all_passed": true,
+    "targets": [
+      {
+        "target": "build.sh",
+        "exit_code": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_debug.sh",
+        "exit_code": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_isa.sh",
+        "exit_code": 0,
+        "verdict": "PASS",
+        "pass_lines": 61
+      },
+      {
+        "target": "run_regtag.sh",
+        "exit_code": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_rvfi.sh",
+        "exit_code": 0,
+        "verdict": "PASS"
+      }
+    ]
+  },
+  "coremark": {
+    "iterations": 10,
+    "total_cycles": 14198392,
+    "cycles_per_iteration": 1419839.2,
+    "coremark_per_mhz": 0.7043,
+    "crc_valid": true,
+    "seedcrc": "0xe9f5",
+    "final_crc": "0xfcaf",
+    "status": "PASS"
+  },
+  "dhrystone": {
+    "runs": 1000,
+    "total_cycles": 2271140,
+    "retired_instructions": 492031,
+    "cpi": 4.615,
+    "dhrystones_per_sec_per_mhz": 440,
+    "dmips_per_mhz": 0.25,
+    "status": "PASS"
+  },
+  "isa": {
+    "total_tests": 77,
+    "executed": 61,
+    "passed": 61,
+    "failed": 0,
+    "skipped_count": 16,
+    "skipped_tests": [
+      {
+        "test": "rv32mi/*",
+        "reason": "MIST-S enforces non-standard tagged capabilities; standard Berkeley rv32mi CSR suites skipped"
+      }
+    ]
+  }
+}
