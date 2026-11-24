@@ -49,6 +49,21 @@ The core is verified against the official RISC-V compliance test suites adapted 
 | **rv32mi** | Machine privilege registers and capability CSRs | 13 | 13 | **100.0%** | **PASS** |
 | **TOTAL** | **Full Ratified Instruction Set Coverage** | **61** | **61** | **100.0%** | **PASS** |
 
+### Atomic Memory Operations (`rv32ua`) Detail
+
+| Test Signature | Target Operation | Status |
+| :--- | :--- | :---: |
+| `rv32ua-amoadd_w` | Atomic memory 32-bit addition | **PASS** |
+| `rv32ua-amoand_w` | Atomic bitwise AND memory operation | **PASS** |
+| `rv32ua-amomax_w` | Atomic signed maximum memory update | **PASS** |
+| `rv32ua-amomaxu_w`| Atomic unsigned maximum memory update | **PASS** |
+| `rv32ua-amomin_w` | Atomic signed minimum memory update | **PASS** |
+| `rv32ua-amominu_w`| Atomic unsigned minimum memory update | **PASS** |
+| `rv32ua-amoor_w`  | Atomic bitwise OR memory operation | **PASS** |
+| `rv32ua-amoswap_w`| Atomic memory word swap | **PASS** |
+| `rv32ua-amoxor_w` | Atomic bitwise XOR memory operation | **PASS** |
+| `rv32ua-lrsc`     | Load-reserved / Store-conditional pair | **PASS** |
+
 ---
 
 ## 4. Benchmark Characterization & Performance Values
