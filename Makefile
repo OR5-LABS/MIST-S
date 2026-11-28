@@ -1,6 +1,6 @@
 # Makefile -- top-level entry point for MIST-S workflows
 
-.PHONY: all sim debug regtag rvfi dhrystone coremark bench isa test clean help
+.PHONY: formal arch all sim debug regtag rvfi dhrystone coremark bench isa test clean help
 
 all: sim
 
@@ -25,6 +25,9 @@ coremark:
 bench:
 	$(MAKE) -C bench all
 
+arch:
+	$(MAKE) -C arch-test test
+
 isa:
 	./run_isa.sh
 
@@ -45,6 +48,10 @@ help:
 	@echo "  make dhrystone    run Dhrystone 2.1 benchmark (via Verilator)"
 	@echo "  make coremark     run CoreMark 1.0 benchmark (via Verilator)"
 	@echo "  make bench        run full Verilator benchmark suite & report"
+	@echo "  make arch         run the official RISC-V Architecture Test suite"
 	@echo "  make isa          run official riscv-tests ISA suites (RV32IMAC)"
 	@echo "  make test         run full regression check (expected.txt)"
 	@echo "  make clean        clean simulation & benchmark artifacts"
+
+formal:
+	./formal/run_formal.sh
