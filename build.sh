@@ -2,13 +2,15 @@
 # ============================================================================
 # build.sh — build & run MIST-S (capability RV32IMAC) under Icarus Verilog.
 #
-#   ./build.sh [sim|all|debug|regtag|rvfi|dhrystone|coremark|bench|clean]
+#   ./build.sh [sim|all|debug|regtag|rvfi|arch|arch-sim|dhrystone|coremark|bench|clean]
 #
 #   sim / default   build & run capability smoke test under Icarus Verilog
 #   all             run all directed testbenches (smoke, debug, regtag, rvfi)
 #   debug           build & run JTAG / Debug-Module testbench
 #   regtag          build & run register-tag capability directed testbench
 #   rvfi            build & run RVFI interface testbench
+#   arch            build the Verilator model and run the RISC-V Architecture Test suite
+#   arch-sim        build only the architecture-test simulator
 #   dhrystone       run Dhrystone 2.1 benchmark (cycle-accurate Verilator)
 #   coremark        run CoreMark 1.0 benchmark (10 iterations via Verilator)
 #   bench           run full Verilator benchmark suite (CoreMark + Dhrystone + report)
@@ -62,6 +64,22 @@ if [[ -z "$GCC" ]]; then
 fi
 
 mkdir -p sim build programs/build
+
+# ---- Official RISC-V Architecture Test (riscv-arch-test 2.7.4) --------------
+if [[ "$ACTION" == "arch-sim" || "$ACTION" == "arch" ]]; then
+  echo "Building MIST-S architecture-test simulator (Verilator)..."
+  verilator --binary -j 0 -Wno-fatal -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN -Wno-BLKLOOPINIT -Wno-PINMISSING --timescale 1ns/1ps \
+    --Mdir sim/arch_obj -o ../tb_mist_s_arch -I"$G" -Irtl \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_regfile.sv" \
+    "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
+    rtl/mist_s_core.sv tb/tb_mist_s_arch.sv
+  if [[ "$ACTION" == "arch" ]]; then
+    echo "Running RISC-V Architecture Test suite..."
+    "$PYTHON" arch-test/run_arch_test.py
+    exit $?
+  fi
+  exit 0
+fi
 
 # ---- Benchmark Targets -----------------------------------------------------
 if [[ "$ACTION" == "dhrystone" ]]; then
@@ -132,5 +150,5 @@ if [[ "$ACTION" == "all" ]]; then
 fi
 
 echo "Unknown action: $ACTION"
-echo "Usage: ./build.sh [sim|all|debug|regtag|rvfi|dhrystone|coremark|bench|clean]"
+echo "Usage: ./build.sh [sim|all|debug|regtag|rvfi|arch|arch-sim|dhrystone|coremark|bench|clean]"
 exit 1
