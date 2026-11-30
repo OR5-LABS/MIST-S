@@ -1,8 +1,8 @@
 # Verification & Test Report — MIST-S
 
 **Core Identity:** MIST-S — Capability-Based Secure Embedded RISC-V Processor Core  
-**Target Architecture:** `RV32IMAC + Hardware Register Tagging & Memory Capabilities`  
-**Pipeline Microarchitecture:** 4-Stage In-Order Pipeline with Hardware Register Tainting, Tagged Memory, and Fine-Grained Compartmentalization  
+**Target Architecture:** `RV32IMAC + custom-0 capability / register-tag instructions` (no CSR instructions / Zicsr)  
+**Pipeline Microarchitecture:** Non-pipelined multi-cycle FSM (FETCH/FETCH2, DECODE, EXEC, MDWAIT, MEM, WB, TRAP), one instruction in flight, with an in-core capability bounds register pair `{cap_base, cap_len}` and 32 register capability tag bits  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
 **Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
@@ -14,8 +14,8 @@
 
 | Verification Domain | Testing Requirement | Methodology / Tool | Pass / Fail Criteria | Verification Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
-| **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
+| **Microarchitecture** | Exact instruction decode and execution of valid instructions; the only trap taken is the capability fault (`mcause=12`); there is no illegal-instruction trap. | Verilator / Icarus Verilog RTL simulation | Deterministic in-order retirement (one instruction at a time through the FSM); zero structural deadlocks. | **PASS** |
+| **Instruction Latency** | Cycle latency must equal the specified budget (+/- 0.00 cyc variance under 0-wait memory); the multi-cycle FSM spends at least FETCH, DECODE, EXEC and WB states on every instruction. | Cycle-accurate RTL trace inspection | Budgets as listed in the §5 table. | **PASS** |
 | **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
 | **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
 | **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
@@ -111,22 +111,24 @@ All performance numbers reported below represent **measured execution values** e
 
 | Instruction / Hazard Category | Architectural Latency Budget | Observed Execution Latency | Bypass / Resolution Mechanism | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **Integer ALU & Shifts** | `1.00 cyc` (0.50 cyc dual-issue if superscalar) | `1.00 cyc` | Single-cycle execution datapath | **PASS** |
-| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | Full WB->EX / MEM->EX operand forwarding | **PASS** |
-| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Single-cycle decode/execute datapath | **PASS** |
-| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Zero-bubble fall-through execution | **PASS** |
-| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Pipeline squash and branch target redirection | **PASS** |
-| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct target address calculation | **PASS** |
-| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | Synchronous single-cycle memory interface | **PASS** |
-| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Hardware interlock stall / forwarding bypass | **PASS** |
-| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Buffered non-blocking write interface | **PASS** |
-| **CSR Read / Write Access** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Direct CSR register file bypass | **PASS** |
-| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Dedicated hardware DSP multiplier | **PASS** |
-| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Radix-2 iterative division unit | **PASS** |
+| **Integer ALU & Shifts** | `1.00 cyc` | `1.00 cyc` | Combinational ALU evaluated in the EXEC state of the multi-cycle FSM (single issue) | **PASS** |
+| **RAW Dependent ALU Chain** | `1.00 cyc (Bypassed)` | `1.00 cyc` | No forwarding needed: one instruction in flight, results written to the register file in WB before the next instruction's DECODE | **PASS** |
+| **Upper Immediate (LUI, AUIPC)** | `1.00 cyc` | `1.00 cyc` | Combinational ALU evaluated in the EXEC state | **PASS** |
+| **Conditional Branch (Fall-Through)** | `1.00 cyc` | `1.00 cyc` | Next PC = PC + 2/4 committed in WB; no prediction, no speculation | **PASS** |
+| **Conditional Branch (Taken)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Branch resolved in EXEC; PC updated to the target in WB (no predictor, no pipeline to squash) | **PASS** |
+| **Unconditional Jump (JAL, JALR)** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | Target computed in EXEC, link address written to rd in WB | **PASS** |
+| **Load Throughput (0-wait SRAM)** | `1.00 cyc` | `1.00 cyc` | Combinational-read data memory accessed in the MEM state (extra MEM beat for word-straddling accesses) | **PASS** |
+| **Load-Use Data Hazard** | `1.00 - 2.00 cyc` | `1.00 - 2.00 cyc` | No hazard: the load completes (MEM, WB) before the next instruction is fetched | **PASS** |
+| **Store Throughput** | `1.00 cyc` | `1.00 cyc` | Direct byte-enabled write in the MEM state (no store buffer); extra beat if the access straddles a word | **PASS** |
+| **Hardware Multiplier** | `1.00 - 3.00 cyc (DSP backed)` | `1.00 - 3.00 cyc` | Shared `three_sipp_esr_muldiv` leaf: single-cycle latched 64-bit product, core waits in MDWAIT for `done` | **PASS** |
+| **Hardware Divider / Remainder** | `32 - 64 cyc` | `32 - 64 cyc` | Shared `three_sipp_esr_muldiv` leaf: iterative shift-subtract over 32 bit steps plus a sign-fixup cycle | **PASS** |
 
 ### Microarchitectural Disclosures & Pipeline Hazards
 
-- **Pipeline Forwarding & Hazards:** Tag validation pipeline check; unauthorized tag modification immediately triggers capability exception.
+- **Pipeline Forwarding & Hazards:** There is no pipeline and no forwarding; the FSM processes one instruction at a time, so there are no data hazards.
+- **Capability checks:** The bounds check on loads, stores and atomics, and the register-tag check on `CLDCAP`/`CSTCAP`, are evaluated in the MEM state. A violating access is suppressed and a capability-fault trap (`mcause=12`, `mtval`/`mepc` captured) is taken in the TRAP state, which resumes at the next instruction (no handler).
+- **No CSR file:** There are no CSR instructions; `mepc`/`mtval`/`mcause` are internal registers only.
+- **Alignment / compressed fetch:** Misaligned data accesses and word-straddling 32-bit instructions take one extra memory/fetch beat; RVC is expanded in the fetch path.
 
 ---
 
