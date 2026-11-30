@@ -30,12 +30,6 @@ jobs:
       - name: Run tests
         run: bash run_tests.sh
 
-      # run_tests.sh already runs run_isa.sh via tests/expected.txt; this step
-      # re-runs it on its own so the per-test PASS/FAIL/SKIP table shows up as a
-      # separate, readable job step.
-      - name: Official riscv-tests ISA suites
-        run: bash run_isa.sh
-
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -43,4 +37,3 @@ jobs:
           name: test-logs
           path: |
             build/test-logs/
-            build/isa/*.log
