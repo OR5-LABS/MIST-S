@@ -22,15 +22,13 @@
 // Only the STATELESS math leaf cells (alu / muldiv / immgen / regfile)
 // are reused; the pipeline, control, and the capability datapath are original.
 //
-// SPECIALTY — in-pipeline CHERI/Morello-style capability bounds checking:
-//   * An architectural capability register pair {cap_base, cap_len} lives INSIDE
-//     the core (not an MMIO peripheral). It bounds every data-memory access.
-//   * On EVERY load and store, the EXECUTE-computed effective address is checked
-//     in the MEM stage against [cap_base, cap_base+cap_len). If the access (its
-//     first byte OR its last byte, respecting access width) falls outside the
-//     capability, the access is SUPPRESSED and a precise trap is taken
-//     (mcause=CAUSE_CAP_FAULT, mtval=effective address, mepc=faulting PC).
-//     A sticky capability-fault CSR latches the last bad addr.
+// SPECIALTY — bounds checking of data accesses, against programming mistakes:
+//   * A capability register pair {cap_base, cap_len} inside the core bounds every
+//     data-memory access. Any program can change it with CSETBOUNDS.
+//   * On EVERY load, store and atomic, every byte of the access is checked in the MEM
+//     stage against [cap_base, cap_base+cap_len). If any byte is outside, nothing is
+//     read or written, no register changes, the fault_* outputs report cause, PC and
+//     address, and the core goes on with the next instruction.
 //   * custom-0 (opcode 0x0B) instructions install / read the capability:
 //       CSETBOUNDS rd, rs1, rs2  funct3=0 funct7=0 : cap_base<=rs1, cap_len<=rs2,
 //                                                     rd <= old cap_base
@@ -40,8 +38,8 @@
 //       CCHECK     rd, rs1       funct3=4          : rd <= 1 if rs1 in bounds
 //                                                          else 0 (pure query,
 //                                                          never traps)
-//   A reset capability spans all of memory (base=0,len=0xFFFF_FFFF) and is
-//   marked valid, so ordinary code runs unbounded until software narrows it.
+//   After reset the bounds span all of memory except its last byte (base=0,
+//   len=0xFFFF_FFFF) and are valid, so ordinary code runs until software narrows them.
 //
 // Interface matches the family tohost/mem convention so mist_s_soc can host it.
 // ============================================================================
@@ -69,6 +67,12 @@ module mist_s_core
   output logic              retire_rd_we,
   output logic [4:0]        retire_rd,
   output logic [XLEN-1:0]   retire_rd_val,
+  // fault report: one pulse for every instruction that was not executed. The core goes on
+  // with the next instruction; the system decides what to do (reset, log, interrupt).
+  output logic              fault_valid,
+  output logic [3:0]        fault_cause,    // 12 capability, 2 illegal, 3 EBREAK, 4 / 6 misaligned atomic, 11 ECALL
+  output logic [XLEN-1:0]   fault_pc,
+  output logic [XLEN-1:0]   fault_addr,     // data address; for cause 2 the instruction
 `ifdef RISCV_DEBUG
   // ==========================================================================
   // RISC-V external Debug-Module abstract port (gated entirely behind
@@ -138,19 +142,18 @@ module mist_s_core
   localparam logic [2:0] C_SETTAG    = 3'd6;  // re-validate the capability tag
 
   // ==========================================================================
-  // REGISTER CAPABILITY TAGS (CHERI-style, deeper than memory-only tagging).
+  // REGISTER CAPABILITY TAGS.
   // A 32-bit tag file shadows x0..x31: reg_tag[i]==1 means register xi holds a
   // valid capability (a tagged pointer). funct3==7 selects a family of
   // register-tag ops, sub-decoded by funct7:
   //   CMKPTR     rd, rs1  f3=7 f7=0 : capability-LOAD. Mints a TAGGED pointer in
   //         rd from the in-bounds address in rs1 (the bounds capability is the
   //         minting authority). rd <= rs1 and reg_tag[rd] <= 1. FAULTS if rs1 is
-  //         outside [cap_base,cap_base+cap_len) — you cannot forge a capability
-  //         out of bounds. This is THE op that SETS a destination tag.
+  //         outside [cap_base,cap_base+cap_len). This is THE op that SETS a destination tag.
   //   CLDCAP     rd, rs1  f3=7 f7=1 : capability-CHECKED LOAD through the pointer
   //         in rs1. FAULTS if rs1 is NOT a tagged capability (reg_tag[rs1]==0 ->
-  //         using a plain integer as a pointer) OR the word [rs1,rs1+4) is out
-  //         of bounds. On success loads mem[rs1] into rd (rd's tag CLEARED — it
+  //         using a plain integer as a pointer), if rs1 is not aligned, OR the word
+  //         [rs1,rs1+4) is out of bounds. On success loads mem[rs1] into rd (rd's tag CLEARED — it
   //         is plain loaded data, not a capability).
   //   CSTCAP     rs2, rs1 f3=7 f7=2 : capability-CHECKED STORE of rs2 through the
   //         pointer in rs1. Same fault conditions (untagged base OR OOB); no rd.
@@ -202,6 +205,10 @@ module mist_s_core
   logic [XLEN-1:0] mepc_r, mtval_r, mcause_r;
   logic [XLEN-1:0] cap_fault_addr;   // sticky last bad address (custom CSR-ish)
   logic            cap_fault_sticky;
+  assign fault_valid = (state == S_TRAP);
+  assign fault_cause = mcause_r[3:0];
+  assign fault_pc    = mepc_r;
+  assign fault_addr  = mtval_r;
 
   // ==========================================================================
   // Decode (combinational, on latched instr_r)
@@ -256,6 +263,7 @@ module mist_s_core
   wire is_custom = (opcode == OP_CUSTOM0);
   wire is_muldiv = is_op && (funct7 == 7'b0000001);
   // EBREAK = 0x00100073 (SYSTEM, funct3=0, imm=1). Used only by the debug path.
+  wire is_ecall  = (instr_r == 32'h0000_0073);
   wire is_ebreak = is_system && (funct3 == 3'b000) && (instr_r[31:20] == 12'h001);
 
   // ---- register-tag capability ops (custom-0, funct3==7) -------------------
@@ -273,6 +281,28 @@ module mist_s_core
   wire       is_lr    = is_amo && (amo_f5 == 5'b00010);   // LR.W  (rs2 must be 0)
   wire       is_sc    = is_amo && (amo_f5 == 5'b00011);   // SC.W
   wire       is_amo_rmw = is_amo && !is_lr && !is_sc;      // AMO<op>.W
+
+  // Encodings that this core does not implement. They fault like a forbidden access: no
+  // register, memory or capability changes, mcause 2.
+  wire amo_known = is_amo && ((is_lr && rs2 == 5'd0) || is_sc || amo_f5 == 5'b00001 || amo_f5 == 5'b00000 || amo_f5 == 5'b00100 ||
+                   amo_f5 == 5'b01100 || amo_f5 == 5'b01000 || amo_f5 == 5'b10000 || amo_f5 == 5'b10100 || amo_f5 == 5'b11000 || amo_f5 == 5'b11100);
+  logic illegal;
+  always_comb begin
+    unique case (opcode)
+      OP_LUI, OP_AUIPC, OP_JAL: illegal = 1'b0;
+      OP_JALR:    illegal = (funct3 != 3'b000);
+      OP_BRANCH:  illegal = (funct3 == 3'b010) || (funct3 == 3'b011);
+      OP_LOAD:    illegal = (funct3 == 3'b011) || (funct3 == 3'b110) || (funct3 == 3'b111);
+      OP_STORE:   illegal = (funct3 > 3'b010);
+      OP_OPIMM:   illegal = (funct3 == 3'b001 && funct7 != 7'd0) || (funct3 == 3'b101 && funct7 != 7'd0 && funct7 != 7'b0100000);
+      OP_OP:      illegal = !(funct7 == 7'd0 || funct7 == 7'd1 || (funct7 == 7'b0100000 && (funct3 == 3'b000 || funct3 == 3'b101)));
+      OP_FENCE:   illegal = (funct3[2:1] != 2'b00);
+      OP_SYSTEM:  illegal = !(instr_r == 32'h0000_0073 || instr_r == 32'h0010_0073 || instr_r == 32'h1050_0073);   // ECALL, EBREAK, WFI
+      OP_AMO:     illegal = !amo_known;
+      OP_CUSTOM0: illegal = (funct3 == C_REGTAG) ? (funct7 > RT_GETTAG) : (funct7 != 7'd0);
+      default:    illegal = 1'b1;
+    endcase
+  end
 
   // ==========================================================================
   // ALU operand + op select
@@ -331,23 +361,18 @@ module mist_s_core
   // ==========================================================================
   // Capability bounds check (the "binding noose")
   // Access spans [ea, ea+size). Both first and last accessed byte must lie
-  // within [cap_base, cap_base+cap_len). 33-bit math guards 32-bit wrap so a
-  // wrap-around can never fabricate a false pass.
+  // within [cap_base, cap_base+cap_len). The sums have 33 bits. An access must also
+  // end within the address space: its second beat would wrap around to address 0.
   // ==========================================================================
-  function automatic [1:0] mem_size(input [2:0] f3);
-    unique case (f3[1:0])
-      2'b00:   mem_size = 2'd1;   // byte
-      2'b01:   mem_size = 2'd2;   // half
-      default: mem_size = 2'd4;   // word
-    endcase
-  endfunction
-  wire [2:0] acc_sz = {1'b0, mem_size(funct3)};             // 1/2/4
+  // number of bytes accessed: 1, 2 or 4
+  wire [2:0] acc_sz = (funct3[1:0] == 2'b00) ? 3'd1 : (funct3[1:0] == 2'b01) ? 3'd2 : 3'd4;
   wire [32:0] cap_lo   = {1'b0, cap_base};
   wire [32:0] cap_hi   = {1'b0, cap_base} + {1'b0, cap_len};   // exclusive top
   wire [32:0] acc_lo   = {1'b0, mem_ea};
   wire [32:0] acc_hi   = {1'b0, mem_ea} + {30'b0, acc_sz};     // exclusive
+  localparam logic [32:0] TOP = 33'h1_0000_0000;               // end of the address space
   wire        cap_ok   = cap_valid &&
-                         (acc_lo >= cap_lo) && (acc_hi <= cap_hi);
+                         (acc_lo >= cap_lo) && (acc_hi <= cap_hi) && (acc_hi <= TOP);
   wire        cap_fault = (is_load || is_store) && !cap_ok;
 
   // ---- register-tag capability checks --------------------------------------
@@ -356,21 +381,21 @@ module mist_s_core
   //   * tag: CLDCAP/CSTCAP additionally require reg_tag[rs1]==1 (rs1 must be a
   //     tagged capability — dereferencing a plain integer is the noose-bite).
   //   * CMKPTR only requires bounds (it MINTS a tag from the bounds authority).
-  // 33-bit math guards the 32-bit wrap, same as the plain memory path.
+  //   * CLDCAP/CSTCAP access one aligned word; a pointer that is not aligned faults.
   wire [32:0] rt_acc_lo = {1'b0, rs1_val};
   wire [32:0] rt_acc_hi = {1'b0, rs1_val} + 33'd4;           // exclusive top
   wire        rt_base_tagged = reg_tag[rs1];                 // rs1 is a capability?
   wire        rt_bounds_ok    = cap_valid &&
-                               (rt_acc_lo >= cap_lo) && (rt_acc_hi <= cap_hi);
+                               (rt_acc_lo >= cap_lo) && (rt_acc_hi <= cap_hi) && (rt_acc_hi <= TOP);
   // mint (CMKPTR): bounds only.  deref (CLDCAP/CSTCAP): tagged base AND bounds.
   wire        mk_ok    = rt_bounds_ok;
-  wire        rt_ok    = rt_base_tagged && rt_bounds_ok;
-  wire        mk_fault = is_cmkptr && !mk_ok;                // forge out of bounds
+  wire        rt_ok    = rt_base_tagged && rt_bounds_ok && (rs1_val[1:0] == 2'b00);
+  wire        mk_fault = is_cmkptr && !mk_ok;                // address out of bounds
   wire        rt_fault = (is_capmem && !rt_ok) || mk_fault;  // the noose bites
 
   // Address reported in mtval / the sticky cap-fault register. Register-tag ops
   // and atomics address memory through rs1 rather than through mem_ea.
-  wire [XLEN-1:0] trap_addr = (rt_fault || (opcode == OP_AMO)) ? rs1_val : mem_ea;
+  wire [XLEN-1:0] trap_addr = illegal ? instr_r : (rt_fault || (opcode == OP_AMO)) ? rs1_val : mem_ea;
 
   // pure-query bounds check for CCHECK (single byte at rs1_val, no width)
   wire [32:0] q_lo    = {1'b0, rs1_val};
@@ -444,7 +469,10 @@ module mist_s_core
   // Load: build 8-byte value, low word captured on beat0 into ld_w0, high word
   // combinational on beat2. Then shift down by off*8 and width-extend.
   logic [31:0]     ld_w0;
-  wire  [63:0]     ld_comb = beat2 ? {dmem_rdata, ld_w0} : {32'b0, dmem_rdata};
+  // Read data is taken in S_MEM, the only state that asserts dmem_re: mem_q holds the last word
+  // read. A straddling load has its low word in ld_w0 and its high word in mem_q.
+  logic [31:0]     mem_q;
+  wire  [63:0]     ld_comb = beat2 ? {mem_q, ld_w0} : {32'b0, mem_q};
   wire  [31:0]     ld_shift = ld_comb[8*mem_off +: 32];
   logic [XLEN-1:0] load_data;
   always_comb begin
@@ -504,6 +532,7 @@ module mist_s_core
   wire [32:0] amo_lo     = {1'b0, amo_addr_al};
   wire [32:0] amo_hi     = {1'b0, amo_addr_al} + 33'd4;      // exclusive top
   wire        amo_cap_ok = cap_valid && (amo_lo >= cap_lo) && (amo_hi <= cap_hi);
+  wire        amo_mis    = is_amo && (rs1_val[1:0] != 2'b00);      // atomics must be aligned
   wire        amo_fault  = is_amo && !amo_cap_ok;
 
   // op(old, rs2) written back on the AMO<op> store beat
@@ -530,7 +559,7 @@ module mist_s_core
                       ((is_sc && sc_ok) || (is_amo_rmw && amo_b2)); // SC(ok) or RMW store beat
 
   // AMO writeback: LR -> loaded word; SC -> 0/1; AMO<op> -> old word.
-  wire [XLEN-1:0] amo_wb_val = is_lr ? dmem_rdata
+  wire [XLEN-1:0] amo_wb_val = is_lr ? mem_q
                              : is_sc ? (sc_ok ? 32'd0 : 32'd1)
                              :         amo_ld_r;
 
@@ -551,7 +580,7 @@ module mist_s_core
       C_REGTAG: begin
         unique case (funct7)
           RT_MKPTR:  cap_rd_val = rs1_val;                 // CMKPTR: rd <= the pointer
-          RT_LDCAP:  cap_rd_val = dmem_rdata;              // CLDCAP: loaded word
+          RT_LDCAP:  cap_rd_val = mem_q;                   // CLDCAP: loaded word
           RT_GETTAG: cap_rd_val = {31'b0, reg_tag[rs1]};   // CGETREGTAG
           default:   cap_rd_val = 32'd0;                   // CSTCAP writes no rd
         endcase
@@ -783,6 +812,7 @@ module mist_s_core
       retire_v_r       <= 1'b0;
       beat2            <= 1'b0;
       ld_w0            <= 32'd0;
+      mem_q            <= 32'd0;
       resv_valid       <= 1'b0;
       resv_addr        <= 32'd0;
       amo_ld_r         <= 32'd0;
@@ -862,8 +892,9 @@ module mist_s_core
         S_DECODE: begin
           // operands are read async this cycle; nothing to latch besides
           // kicking multi-cycle muldiv early.
-          if (is_muldiv) md_start <= 1'b1;
+          if (is_muldiv && !illegal) md_start <= 1'b1;
           rvfi_mem_seen <= 1'b0;   // fresh instruction: no memory beat captured yet
+          rvfi_memrmask_r <= 4'd0; rvfi_memwmask_r <= 4'd0;
           state <= S_EXEC;
         end
         // -------------------------------------------------------------
@@ -878,7 +909,12 @@ module mist_s_core
             state      <= S_DEBUG;
           end else
 `endif
-          if (is_muldiv) begin
+          if (illegal || amo_mis || is_ecall || is_ebreak) begin
+            mepc_r   <= pc;
+            mtval_r  <= is_ecall ? 32'd0 : is_ebreak ? pc : trap_addr;
+            mcause_r <= illegal ? 32'd2 : is_ecall ? 32'd11 : is_ebreak ? 32'd3 : is_lr ? 32'd4 : 32'd6;
+            state    <= S_TRAP;
+          end else if (is_muldiv) begin
             state <= S_MDWAIT;
           end else if (is_load || is_store || is_amo || is_capmem || is_cmkptr) begin
             // capmem (CLDCAP/CSTCAP) and CMKPTR all resolve their tag/bounds
@@ -899,6 +935,7 @@ module mist_s_core
         end
         // -------------------------------------------------------------
         S_MEM: begin
+          if (dmem_re) mem_q <= dmem_rdata;
           // ---- RVFI memory capture ----------------------------------------
           // Latch the committed memory effect on the FIRST live bus beat of this
           // instruction (dmem_re/we are already cap_ok-gated, so a suppressed /
@@ -948,8 +985,7 @@ module mist_s_core
             beat2 <= 1'b1;
             state <= S_MEM;
           end else begin
-            // beat2 (if set) is HELD through S_WB so the load-combine window and
-            // dmem_addr(+4) stay valid while load_data is captured there; it is
+            // beat2 (if set) is HELD through S_WB for the load-combine window; it is
             // cleared when S_WB commits.
             state <= S_WB;
           end
@@ -1035,6 +1071,7 @@ module mist_s_core
         end
         // -------------------------------------------------------------
         S_TRAP: begin
+          // An instruction that is not implemented comes here from S_EXEC with nothing done.
           // Precise capability-fault trap. The access was already suppressed
           // (dmem_re/we held low by cap_ok) and mepc/mtval/mcause + the sticky
           // cap-fault register captured the violation in S_MEM. With no handler
@@ -1082,6 +1119,8 @@ module mist_s_core
           //            the new value is committed on this posedge.
           // dbg_ar_done pulses for exactly the cycle the access is presented.
           dbg_ar_done_r <= dbg_ar_valid;
+          // the debugger writes an integer: the register is no longer a capability
+          if (dbg_ar_wr_now) reg_tag[dbg_ar_regno] <= 1'b0;
 
           if (dbg_resumereq) begin
             // Resume: leave Debug Mode and refetch at dpc (which a debugger may

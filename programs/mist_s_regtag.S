@@ -1,5 +1,5 @@
 # ============================================================================
-# mist_s_regtag.S — directed test for REGISTER capability tags (CHERI-style).
+# mist_s_regtag.S — directed test for REGISTER capability tags .
 #
 # Deepening under test: a 1-bit tag per integer register (a 32-bit tag file
 # shadowing x0..x31). New custom-0 (opcode 0x0B, funct3=7) ops, sub-decoded by
@@ -80,13 +80,13 @@ _start:
     # Mint a tagged pointer that is IN bounds, then bump it PAST the top with an
     # arithmetic op (which also clears its tag), re-mint... no: to test the
     # bounds path independently, mint at the very top-4 (in bounds) then try to
-    # mint OOB and confirm CMKPTR itself refuses to forge out of bounds.
+    # mint OOB and confirm CMKPTR itself refuses an address out of bounds.
     li   s9, 0x80001000                   # == cap top (exclusive) -> OOB
     li   s10, 0x33334444                  # marker to prove CMKPTR was suppressed
     add  s10, s10, x0                     # (keep s10 = 0x33334444, tag clear)
     .insn r 0x0B, 7, 0, s10, s9, x0       # CMKPTR OOB -> SUPPRESSED+trap, rd untouched
     li   a1, 0x33334444
-    bne  s10, a1, fail                    # CMKPTR did not write rd (forge refused)
+    bne  s10, a1, fail                    # CMKPTR did not write rd (refused)
     .insn r 0x0B, 7, 3, a0, s10, x0       # and s10 got no tag
     bne  a0, x0, fail
 

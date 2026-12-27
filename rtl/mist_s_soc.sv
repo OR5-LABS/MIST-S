@@ -31,7 +31,11 @@ module mist_s_soc
   output logic [XLEN-1:0]   retire_instr,
   output logic              retire_rd_we,
   output logic [4:0]        retire_rd,
-  output logic [XLEN-1:0]   retire_rd_val
+  output logic [XLEN-1:0]   retire_rd_val,
+  output logic              fault_valid,     // see mist_s_core.sv
+  output logic [3:0]        fault_cause,
+  output logic [XLEN-1:0]   fault_pc,
+  output logic [XLEN-1:0]   fault_addr
 );
   logic [XLEN-1:0] imem [0:IMEM_WORDS-1];
   logic [XLEN-1:0] dram [0:DRAM_WORDS-1];
@@ -49,7 +53,8 @@ module mist_s_soc
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .retire_valid(retire_valid), .retire_pc(retire_pc),
     .retire_instr(retire_instr), .retire_rd_we(retire_rd_we),
-    .retire_rd(retire_rd), .retire_rd_val(retire_rd_val)
+    .retire_rd(retire_rd), .retire_rd_val(retire_rd_val),
+    .fault_valid(fault_valid), .fault_cause(fault_cause), .fault_pc(fault_pc), .fault_addr(fault_addr)
   );
 
   // ---- instruction fetch decode --------------------------------------------

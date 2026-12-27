@@ -1,4 +1,5 @@
 build.sh 0 1 0
+run_cap.sh 0 2 0
 run_debug.sh 0 1 0
 run_regtag.sh 0 1 4
-run_rvfi.sh 0 1 559
+run_rvfi.sh 0 1 545

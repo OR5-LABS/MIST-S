@@ -61,6 +61,7 @@ module tb_mist_s_rvfi;
   wire [31:0] pc_r   = dut.u_core.rvfi_pc_rdata;
   wire [31:0] pc_w   = dut.u_core.rvfi_pc_wdata;
   wire [31:0] m_addr = dut.u_core.rvfi_mem_addr;
+  wire [3:0]  m_rm   = dut.u_core.rvfi_mem_rmask;
   wire [3:0]  m_wm   = dut.u_core.rvfi_mem_wmask;
   wire [31:0] m_wd   = dut.u_core.rvfi_mem_wdata;
 
@@ -135,6 +136,10 @@ module tb_mist_s_rvfi;
         // (d) rvfi_insn matches the IMEM word at pc_rdata, and is not X
         if (^o_insn === 1'bx) fail("insn is X");
         else if (o_insn !== imem_word(o_pc_r)) fail("insn != IMEM[pc]");
+
+        // (f) only loads and atomics read, only stores and atomics write
+        if ((m_rm != 4'd0 && insn[6:0] != 7'h03 && insn[6:0] != 7'h2F && insn[6:0] != 7'h0B) ||
+            (m_wm != 4'd0 && insn[6:0] != 7'h23 && insn[6:0] != 7'h2F && insn[6:0] != 7'h0B)) fail("memory mask of another instruction");
 
         // (e) committed store cross-check against SoC memory. A trapping beat
         // has wmask==0 (access suppressed) so it is correctly skipped here.

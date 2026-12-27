@@ -2,12 +2,13 @@
 # ============================================================================
 # build.sh — build & run MIST-S (capability RV32IMAC) under Icarus Verilog.
 #
-#   ./build.sh [sim|all|debug|regtag|rvfi|clean]
+#   ./build.sh [sim|all|debug|regtag|cap|rvfi|clean]
 #
 #   sim / default   build & run capability smoke test under Icarus Verilog
 #   all             run all directed testbenches (smoke, debug, regtag, rvfi)
-#   debug           build & run JTAG / Debug-Module testbench
+#   debug           build & run debug port testbench
 #   regtag          build & run register-tag capability directed testbench
+#   cap             capability rules and fault report
 #   rvfi            build & run RVFI interface testbench
 #   clean           remove simulation and build artifacts
 # ============================================================================
@@ -72,6 +73,12 @@ if [[ "$ACTION" == "regtag" ]]; then
   exit $?
 fi
 
+# ---- Capability rules -------------------------------------------------------
+if [[ "$ACTION" == "cap" ]]; then
+  bash run_cap.sh
+  exit $?
+fi
+
 # ---- RVFI Target -----------------------------------------------------------
 if [[ "$ACTION" == "rvfi" ]]; then
   bash run_rvfi.sh
@@ -105,10 +112,11 @@ if [[ "$ACTION" == "all" ]]; then
   build_smoke
   bash run_debug.sh
   bash run_regtag.sh
+  bash run_cap.sh
   bash run_rvfi.sh
   exit 0
 fi
 
 echo "Unknown action: $ACTION"
-echo "Usage: ./build.sh [sim|all|debug|regtag|rvfi|clean]"
+echo "Usage: ./build.sh [sim|all|debug|regtag|cap|rvfi|clean]"
 exit 1

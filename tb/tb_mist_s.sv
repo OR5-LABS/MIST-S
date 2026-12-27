@@ -11,8 +11,14 @@ module tb_mist_s;
   mist_s_soc dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
-    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
+    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval),
+    .fault_valid(fv), .fault_cause(fc), .fault_pc(fpc), .fault_addr(fa)
   );
+
+  // +FAULTS prints every fault that the core reports
+  wire fv; wire [3:0] fc; wire [31:0] fpc, fa; bit show = 1'b0;
+  initial show = $test$plusargs("FAULTS");
+  always @(posedge clk) if (!rst && show && fv) $display("[FAULT] cause %0d pc %08x address %08x", fc, fpc, fa);
 
   string imem_file; integer i;
   initial begin

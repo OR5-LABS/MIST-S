@@ -197,6 +197,10 @@ module tb_mist_s_debug;
     ar_write(5'd7, SENTINEL);
     ar_read(5'd7, x7_back);
     chk("gpr x7 wr/rd", x7_back, SENTINEL);
+    // a register that the debugger writes holds an integer, not a capability
+    dut.reg_tag[12] = 1'b1;                // as if the program had made a pointer in x12
+    ar_write(5'd12, 32'h8000_0000);
+    chk("tag of x12", {31'd0, dut.reg_tag[12]}, 32'd0);
 
     // ---- 4. resume; the loop stores the debug-written x7 to DRAM[0] ------
     @(negedge clk); dbg_resumereq = 1'b1;
