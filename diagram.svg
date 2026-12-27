@@ -19,7 +19,7 @@
 <text x="325" y="345" text-anchor="middle" fill="#d62828" font-weight="bold">MD (mul/div) done → next instruction</text>
 
 <path d="M510 380 V415 H80 V212" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="295" y="425" text-anchor="middle" fill="#d62828" font-weight="bold">Cap Fault → suppress write &amp; precise trap</text>
+<text x="295" y="425" text-anchor="middle" fill="#d62828" font-weight="bold">Fault → no access, report, next instruction</text>
 
 <!-- forward transitions -->
 <line x1="172" y1="180" x2="238" y2="180" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>

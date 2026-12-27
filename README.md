@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/ISA-RV32IMAC-orange" alt="ISA"/>
-  <img src="https://img.shields.io/badge/Specialty-Capability--Security-purple" alt="Specialty"/>
+  <img src="https://img.shields.io/badge/Specialty-Bounds%20checking-purple" alt="Specialty"/>
   <img src="https://img.shields.io/badge/License-MIT-green" alt="License"/>
   <a href="https://www.linkedin.com/company/open-risc-v/"><img src="https://img.shields.io/badge/LinkedIn-Follow-0077B5" alt="LinkedIn Follow"/></a>
   <a href="https://or5.org"><img src="https://img.shields.io/badge/Visit-or5.org-brightgreen?logo=google-chrome" alt="Visit or5.org"/></a>
@@ -12,7 +12,7 @@
 
 </div>
 
-A compact **RV32IMAC** capability-security core for memory-safe embedded systems, secure enclaves and resource-constrained FPGA soft-cores.
+A compact **RV32IMAC** core that catches programming mistakes in memory accesses: the hardware checks every load, store and atomic against a base and a length set by software.
 
 ![diagram](diagram.svg)
 
@@ -22,12 +22,13 @@ A compact **RV32IMAC** capability-security core for memory-safe embedded systems
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IMAC` (Machine Mode, capability extensions) |
+| **ISA** | `RV32IMAC_Zifencei`, no CSRs, and custom capability instructions |
 | **Microarchitecture** | Multi-cycle FSM, non-pipelined, deterministic |
-| **Security & Memory Protection** | In-pipeline architectural capability bounds checking (`{cap_base, cap_len}`) |
+| **Memory checking** | One pair of bounds, `cap_base` and `cap_len`, for all data accesses |
+| **Faults** | A forbidden or unknown instruction has no effect and is reported on output signals; the program continues |
 | **Atomics** | Full `RV32A`: `LR.W` / `SC.W` + all 9 `AMO<op>.W` operations |
-| **Bus Interfaces** | Harvard memory architecture with integrated CLINT |
-| **Debug** | RISC-V Abstract Debug Port (`-DRISCV_DEBUG`): halt, resume, GPR access |
+| **Bus Interfaces** | Separate instruction and data ports, read data in the same cycle |
+| **Debug** | Simple debug port (`-DRISCV_DEBUG`): halt, resume, register access |
 | **Target FPGA** | Digilent Arty A7-100T |
 
 ---
@@ -41,26 +42,16 @@ A compact **RV32IMAC** capability-security core for memory-safe embedded systems
 
 ---
 
-## Resource Utilization
+## Verification
 
-Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
-
-| Configuration | LUTs | BRAM | DSP |
-| :--- | :---: | :---: | :---: |
-| **MIST-S Core** (OOC) | 2,677 | 0 | 12 |
-
----
-
-## Benchmark Metrics
-
-Measured on FPGA **Arty A7-100T**.
-
-| Benchmark | At 50 MHz |
+| Method | Result |
 | :--- | :--- |
-| **CoreMark 1.0** (10 iter) | **0.7124 CoreMark/MHz** |
-| **Dhrystone 2.1** (1,000 runs) | **0.244 DMIPS/MHz** |
+| Formal proof: every byte of every access is inside the bounds | proved |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference), unprivileged | **89 / 89** |
+| Upstream `riscv-tests` for RV32IMAC | 62 / 62 |
+| Random programs compared with an instruction-set model | 3,000,000 instructions, 0 differences |
 
-Detailed results: **[tests.md](tests.md)**
+Details: [tests.md](tests.md).
 
 ---
 
@@ -71,8 +62,7 @@ Detailed results: **[tests.md](tests.md)**
 | **Verilator** | 5.018 or later | Cycle-accurate RTL simulation |
 | **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
 | **Python** | 3.10 or later | Test-program builders and co-simulation |
-| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA builds |
+| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling test programs |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
@@ -82,10 +72,11 @@ Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
 ```bash
 ./build.sh            # capability smoke test
-./build.sh debug      # Abstract Debug Port bit-bang verification
+./build.sh debug      # debug port test
 ./build.sh regtag     # register capability tag directed test
+./build.sh cap        # capability rules and fault report
 ./build.sh rvfi       # RISC-V Formal Interface trace self-check
-./build.sh all        # run all directed tests (smoke, debug, regtag, rvfi)
+./build.sh all        # run all directed tests (smoke, debug, regtag, cap, rvfi)
 ./build.sh clean      # remove build artifacts
 ./run_tests.sh        # full regression battery checked against tests/expected.txt
 ```
@@ -96,17 +87,43 @@ Every script exits non-zero unless the test prints its `PASS` verdict.
 
 ---
 
-## Memory Safety & Capability Architecture
+## Memory Checking
 
-MIST-S implements architectural capability-based security inspired by the CHERI and ARM Morello models, optimized for low-area embedded systems:
+Software sets the bounds with `CSETBOUNDS`. From then on, every byte of a load, store or atomic must lie in
+`cap_base` ... `cap_base + cap_len - 1`; otherwise the access does not happen. The check takes no extra clock cycle.
+Instruction fetches are not checked.
 
-| Mechanism | Implementation | Security Benefit |
-| :--- | :--- | :--- |
-| **In-Pipeline Bounds** | Architectural `{cap_base, cap_len}` registers inside the core | Prevents spatial memory violations (buffer overflows, out-of-bounds indexing) |
-| **MEM-Stage Enforcement** | Bounds check executed synchronously on loads, stores, and atomics | Suppresses illegal writes before memory commit; zero in-bounds penalty |
-| **Register Capability Tags** | 32 shadow 1-bit tags tracking valid pointer provenance | Prevents pointer forgery, arbitrary pointer arithmetic, and type confusion |
-| **Tagged Memory Instructions** | `CMKPTR`, `CLDCAP`, `CSTCAP` custom instructions | Enforces capability propagation across register loads and stores |
-| **Atomic Memory Safety** | `LR.W` / `SC.W` and 9 AMO RMW operations pass through bounds checker | Closes TOCTOU race condition vulnerabilities during atomic memory updates |
+The checks find mistakes such as a wrong index or a wrong length. They are not a barrier against hostile
+code: there is one privilege level, and any program can change the bounds.
+
+| Instruction | Encoding (custom-0, `funct3` / `funct7`) | Effect |
+| :--- | :---: | :--- |
+| `CSETBOUNDS rd, rs1, rs2` | 0 / 0 | Bounds become base `rs1`, length `rs2`, and valid; `rd` = old base |
+| `CGETBASE rd`, `CGETLEN rd`, `CGETTAG rd` | 1, 2, 3 / 0 | Read base, length and valid bit |
+| `CCHECK rd, rs1` | 4 / 0 | `rd` = 1 if the byte at `rs1` is inside the bounds, else 0; never faults |
+| `CCLEARTAG rd`, `CSETTAG rd` | 5, 6 / 0 | Clear or set the valid bit; while it is clear, every data access faults; `rd` = old valid bit |
+| `CMKPTR rd, rs1` | 7 / 0 | `rd` = `rs1`, and `rd` is marked as a pointer; faults if the word at `rs1` is outside the bounds |
+| `CLDCAP rd, rs1` | 7 / 1 | Load a word through a marked pointer |
+| `CSTCAP rs2, rs1` | 7 / 2 | Store a word through a marked pointer |
+| `CGETREGTAG rd, rs1` | 7 / 3 | `rd` = 1 if `rs1` is marked as a pointer |
+
+Each register has a mark that says whether it holds a pointer made by `CMKPTR`. Every other instruction that
+writes the register removes the mark. `CLDCAP` and `CSTCAP` fault if the pointer is not marked, not aligned
+or outside the bounds, so they catch an integer used as a pointer. Ordinary loads and stores check the
+bounds only. Marks exist in registers, not in memory.
+
+### Faults
+
+An instruction that faults reads and writes nothing, and the program continues with the next one. The
+core has no trap handler; it reports each fault for one clock cycle on `fault_valid`, `fault_cause`,
+`fault_pc` and `fault_addr`, for the system to act on, for example with a reset.
+
+| Cause | Meaning |
+| :---: | :--- |
+| 12 | Access outside the bounds, or `CLDCAP` / `CSTCAP` without a valid pointer |
+| 2 | Instruction not implemented |
+| 3, 11 | `EBREAK` (with the debug port it halts the core instead), `ECALL` |
+| 4, 6 | Misaligned `LR`, misaligned `SC` or other atomic |
 
 ---
 
@@ -115,13 +132,14 @@ MIST-S implements architectural capability-based security inspired by the CHERI 
 ```
 MIST-S/
 ├── rtl/
-│   ├── mist_s_core.sv          multi-cycle RV32IMAC datapath & capability FSM
-│   └── mist_s_soc.sv           simulation SoC wrapper (IMEM, DRAM, CLINT, tohost)
+│   ├── mist_s_core.sv          multi-cycle RV32IMAC datapath, bounds check
+│   └── mist_s_soc.sv           simulation SoC wrapper (IMEM, DRAM, tohost)
 ├── shared/                     shared leaf cells (ALU, MulDiv, RegFile, ImmGen, RVC)
 ├── tb/                         testbenches (tb_mist_s.sv, debug, RVFI, regtag)
-├── tests/                      regression test baseline (expected.txt)
-├── programs/                   assembly smoke test builders
-├── sw/                         firmware, binary-to-hex utilities, linker script
+├── tests/                      regression list (expected.txt), formal proof
+├── programs/                   smoke and register-tag programs
+├── sw/                         capability and fault tests, binary-to-hex utility, linker script
+├── verif/                      architecture tests and random programs: set-up and results
 └── tools/                      test verdict gates
 ```
 

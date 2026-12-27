@@ -1,0 +1,24 @@
+// Verification top: MIST-S with its memory ports, interrupts and RVFI trace exposed.
+// The memory and devices are modelled in vtop.cpp.
+module vtop #(
+  parameter logic [31:0] RESET_PC = 32'h8000_0000
+)(
+  input  wire        clk, rst,
+  output wire [31:0] imem_addr, input wire [31:0] imem_rdata,
+  output wire [31:0] dmem_addr, output wire dmem_re, dmem_we, output wire [3:0] dmem_be,
+  output wire [31:0] dmem_wdata, input wire [31:0] dmem_rdata,
+  input  wire        irq_timer, irq_soft, irq_ext,
+  output wire        rvfi_valid, rvfi_trap, rvfi_intr,
+  output wire [31:0] rvfi_insn, rvfi_pc_rdata, rvfi_pc_wdata, rvfi_rd_wdata,
+  output wire [4:0]  rvfi_rd_addr, output wire [1:0] rvfi_mode,
+  output wire [31:0] rvfi_mem_addr, rvfi_mem_wdata, rvfi_mem_rdata,
+  output wire [3:0]  rvfi_mem_rmask, rvfi_mem_wmask
+);
+  mist_s_core u_core (
+    .clk, .rst, .imem_addr, .imem_rdata, .dmem_addr, .dmem_re, .dmem_we, .dmem_be, .dmem_wdata, .dmem_rdata,
+    .retire_valid(), .retire_pc(), .retire_instr(), .retire_rd_we(), .retire_rd(), .retire_rd_val(),
+    .fault_valid(), .fault_cause(), .fault_pc(), .fault_addr(),
+    .rvfi_valid, .rvfi_order(), .rvfi_insn, .rvfi_trap, .rvfi_halt(), .rvfi_intr, .rvfi_mode, .rvfi_ixl(),
+    .rvfi_rs1_addr(), .rvfi_rs2_addr(), .rvfi_rs1_rdata(), .rvfi_rs2_rdata(), .rvfi_rd_addr, .rvfi_rd_wdata,
+    .rvfi_pc_rdata, .rvfi_pc_wdata, .rvfi_mem_addr, .rvfi_mem_rmask, .rvfi_mem_wmask, .rvfi_mem_rdata, .rvfi_mem_wdata);
+endmodule

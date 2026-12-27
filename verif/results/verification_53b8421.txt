@@ -1,0 +1,34 @@
+Verification results, MIST-S, all in simulation or formal proof
+RTL: commit 53b8421. Simulator: Verilator 5.036.
+
+Architecture tests, unprivileged groups (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1, GCC 15.2.0-1)
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zca                    26/26
+rv32i/Zifencei               1/1
+rv32i/Zmmul                  4/4
+TOTAL 89/89 passed
+The RTL before the fixes (e189adb) passed 0 of 89 with read data that is valid only while the core asks for
+it, and 89 of 89 with read data that is always valid.
+
+Upstream riscv-tests (d11abcf; rv32ui, rv32um, rv32ua, rv32uc; GCC 14.2.0)
+62 / 62
+
+Random programs against an instruction-set model (verif/lockstep)
+OK seeds 1000..1149: 3000000 instructions equal, 77284 writes to memory, faults: cause 2 115614 cause 3 8232 cause 4 9427 cause 6 52204 cause 11 8427 cause 12 604531
+
+Capability bounds, k-induction (tests/formal/cap_bounds.sh, Boolector)
+Capability bounds: PROVED (k=2)
+Control, RTL before the fixes (e189adb):
+Assert failed in mist_s_core: D_ptr
+Assert failed in mist_s_core: B_Capability bounds: NOT PROVED (base FAILED, induction FAILED, k=2)
+Cover:
+Reached cover statement in step 5 at mist_s_core: V_two
+Reached cover statement in step 5 at mist_s_core: V_fault
+Reached cover statement in step 8 at mist_s_core: V_store
+Reached cover statement in step 9 at mist_s_core: V_amo
+Reached cover statement in step 10 at mist_s_core: V_last
+Reached cover statement in step 13 at mist_s_core: V_cap
+Status: PASSED
