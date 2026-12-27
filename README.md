@@ -12,7 +12,7 @@
 
 </div>
 
-A compact **RV32IMAC** capability-security core written in SystemVerilog. Built around a deterministic multi-cycle state machine with zero pipeline or hazard overhead, it targets memory-safe embedded systems, capability-based secure enclaves, tamper-resistant control planes, and resource-constrained FPGA soft-cores.
+A compact **RV32IMAC** capability-security core for memory-safe embedded systems, secure enclaves and resource-constrained FPGA soft-cores.
 
 ![diagram](diagram.svg)
 
@@ -25,7 +25,6 @@ A compact **RV32IMAC** capability-security core written in SystemVerilog. Built 
 | **ISA** | `RV32IMAC` (Machine Mode, capability extensions) |
 | **Microarchitecture** | Multi-cycle FSM, non-pipelined, deterministic |
 | **Security & Memory Protection** | In-pipeline architectural capability bounds checking (`{cap_base, cap_len}`) |
-| **Pointer Provenance** | Shadow register capability tags on `x0`–`x31` (`CMKPTR`, `CLDCAP`, `CSTCAP`) |
 | **Atomics** | Full `RV32A`: `LR.W` / `SC.W` + all 9 `AMO<op>.W` operations |
 | **Bus Interfaces** | Harvard memory architecture with integrated CLINT |
 | **Debug** | RISC-V Abstract Debug Port (`-DRISCV_DEBUG`): halt, resume, GPR access |
@@ -35,20 +34,16 @@ A compact **RV32IMAC** capability-security core written in SystemVerilog. Built 
 
 ## Features
 
-- **Predictable, Zero-Hazard Execution:** Single instruction walks a short FSM (`FETCH` → `DECODE` → `EXEC` → `MEM` → `WB`) with zero pipeline hazards and no forwarding complexity
-- **Hardware-Enforced Capability Bounds:** Every load, store, and atomic is checked against an architectural `{cap_base, cap_len}` pair inside the core. Out-of-bounds or untagged accesses are suppressed and raise a precise capability-fault trap, with zero cycle penalty for in-bounds accesses
-- **Register Capability Tags:** 32 shadow tag bits bind pointers held in `x0`–`x31`. The custom `CMKPTR`, `CLDCAP`, and `CSTCAP` instructions mint, query, and enforce pointer provenance
-- **Complete RV32A Atomics:** `LR.W`, `SC.W`, and all nine AMO operations executed as atomic read-modify-write sequences in the `MEM` stage
-- **Full RV32C Support:** 16-bit compressed instructions are expanded combinationally in fetch; word-straddling 32-bit instructions take one extra fetch beat
-- **Hardware-Resolved Misalignment:** Unaligned loads and stores are handled natively in hardware as two memory beats without raising exceptions
-- **RISC-V Formal Interface (RVFI):** Built-in retirement trace signals for formal verification
-- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, verified across Icarus Verilog, Verilator, and Vivado
+- **Compressed code:** 16-bit instructions are expanded in fetch; a 32-bit instruction that crosses a word boundary takes one extra fetch
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Verification port:** RISC-V Formal Interface (RVFI) retirement trace
+- **Plain SystemVerilog** without proprietary IP
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** (`xc7a100tcsg324-1`) evaluation board.
+Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Configuration | LUTs | BRAM | DSP |
 | :--- | :---: | :---: | :---: |
@@ -60,7 +55,7 @@ Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** 
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T @ 50 MHz) |
+| Benchmark | At 50 MHz |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iter) | **0.7124 CoreMark/MHz** |
 | **Dhrystone 2.1** (1,000 runs) | **0.244 DMIPS/MHz** |
@@ -77,28 +72,13 @@ Detailed results: **[tests.md](tests.md)**
 | **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
 | **Python** | 3.10 or later | Test-program builders and co-simulation |
 | **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Digilent Arty A7-100T (xc7a100tcsg324-1) |
+| **Vivado** | 2023.2 *(optional)* | FPGA builds |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
 ---
 
 ## Build & Test
-
-A single top-level **Makefile** covers the most common workflows. For fine-grained control every action is also available directly through `build.sh`.
-
-### Makefile targets
-
-```bash
-make              # compile RTL + run self-checking capability smoke test
-make debug        # Abstract Debug Port verification
-make regtag       # register-tag capability suite
-make rvfi         # RISC-V Formal Interface trace verification
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### All `build.sh` actions
 
 ```bash
 ./build.sh            # capability smoke test
@@ -110,9 +90,9 @@ make help         # list all targets
 ./run_tests.sh        # full regression battery checked against tests/expected.txt
 ```
 
-Every action exits non-zero if the testbench reports `FAIL`, `TIMEOUT`, `MISMATCH`, or does not print its `PASS` verdict.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
-For in depth results and per-test details: **[tests.md](tests.md)**.
+Every script exits non-zero unless the test prints its `PASS` verdict.
 
 ---
 
@@ -134,9 +114,6 @@ MIST-S implements architectural capability-based security inspired by the CHERI 
 
 ```
 MIST-S/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    fine-grained simulation & test driver
-├── tests.md                    comprehensive verification & test report
 ├── rtl/
 │   ├── mist_s_core.sv          multi-cycle RV32IMAC datapath & capability FSM
 │   └── mist_s_soc.sv           simulation SoC wrapper (IMEM, DRAM, CLINT, tohost)
