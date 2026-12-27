@@ -23,7 +23,8 @@ Capability bounds, k-induction (tests/formal/cap_bounds.sh, Boolector)
 Capability bounds: PROVED (k=2)
 Control, RTL before the fixes (e189adb):
 Assert failed in mist_s_core: D_ptr
-Assert failed in mist_s_core: B_Capability bounds: NOT PROVED (base FAILED, induction FAILED, k=2)
+Assert failed in mist_s_core: B_done
+Capability bounds: NOT PROVED (base FAILED, induction FAILED, k=2)
 Cover:
 Reached cover statement in step 5 at mist_s_core: V_two
 Reached cover statement in step 5 at mist_s_core: V_fault
