@@ -36,7 +36,7 @@ All results below belong to RTL commit `@C`. Simulator: Verilator 5.036.
 | :---: | :--- |
 | 0 | Accesses inside the bounds work, aligned and misaligned |
 | 1, 2, 3 | Loads and stores of 1, 2 and 4 bytes that begin before or end after the bounds have no effect, also when only one byte is outside |
-| 4 | Length 0 and length 3 allow no word access |
+| 4 | Length 0 and length 3 allow no word access; the same for bounds of 0 and 2 bytes at address 0 |
 | 5 | An access that wraps around the end of the address space is outside every bound |
 | 6 | `CLDCAP` and `CSTCAP` with a pointer that is not aligned have no effect |
 | 7 | `CLDCAP` and `CSTCAP` follow later changes of the bounds; `CMKPTR` makes no pointer to an address outside |
@@ -54,7 +54,7 @@ All results below belong to RTL commit `@C`. Simulator: Verilator 5.036.
 | 3 | They wrote nothing |
 | 4 | Illegal instructions, misaligned atomics and `ECALL` trap for both values, also while the valid bit is clear |
 | 5 | An unused code of the capability opcode does not change the bounds |
-| 6 | A refused store does not touch a reservation; a trap ends it |
+| 6 | A refused store or `SC` does not touch a reservation, a refused `LR` makes none; a trap ends it |
 | 7 | `minstret` does not count a refused access |
 | 8 | `EBREAK` traps with its address |
 | 9 | Code with one free register can open the bounds, use memory and restore them |

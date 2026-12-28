@@ -105,7 +105,21 @@ _start:
     li   a1, CAP_TRAP
     beq  a0, a1, 1f
     FAILS 6
-1:
+1:  lr.w a0, (s1)                          // the same for a refused SC
+    addi a2, s1, 8
+    sc.w a0, s3, (a2)
+    sc.w a0, s2, (s1)
+    li   a1, CAP_TRAP
+    beq  a0, a1, 1f
+    FAILS 6
+1:  sc.w a0, s2, (s1)                      // no reservation now; a refused LR makes none
+    lr.w a0, (a2)
+    BOUNDS BUF, 12
+    sc.w a0, s2, (a2)
+    li   a1, 1
+    beq  a0, a1, 1f
+    FAILS 6
+1:  BOUNDS BUF, 8
     // 7: a refused access does not count as an executed instruction
     csrr a0, minstret
     lw   a2, 8(s1)

@@ -132,6 +132,11 @@ _start:
     BOUNDS BUF, 3
     DENIED_LOAD 4, "lw a0, 0(s1)"
     sw   s2, 0(s1)
+    BOUNDS 0, 0                   // also at the start of the address space
+    DENIED_LOAD 4, "lb a0, 0(x0)"
+    DENIED_LOAD 4, "lw a0, 0(x0)"
+    BOUNDS 0, 2
+    DENIED_LOAD 4, "lw a0, 0(x0)"
     ALL
     lw   a0, 0(s1)
     CHECK 4, a0, 0x55555555
