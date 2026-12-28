@@ -7,5 +7,5 @@ one(){ o=$(ulimit -t 600; "$X" "$1" +max=${MAX:-8000000} ${COV:+"+cov=$COV/$(bas
   v=FAIL; [ $s = 0 ] && grep -aq 'RVCP-SUMMARY: TEST PASSED' <<<"$o" && v=PASS; [ $s = 3 ] && v=TIMEOUT
   echo "$v ${1#$D/}"; [ $v = PASS ] || grep -a -m16 -iE 'test info|failure:|mismatching|expected|actual|bad value|instruction:|register:|xepc|xcause|xtval|xstatus|VTOP' <<<"$o" | sed 's/^/    /'; }
 export -f one
-find "$D" -name '*.elf' | sort | xargs -P "${J:-1}" -I{} bash -c 'one {}' > "$R"
+find "$D" -name "*.elf" | grep -vE "${SKIP:-^$}" | sort | xargs -P "${J:-1}" -I{} bash -c 'one {}' > "$R"
 awk '/^(PASS|FAIL|TIMEOUT) /{split($2,a,"/"); g=a[1]; for(i=2;i<length(a);i++) g=g"/"a[i]; n[g]++; if($1=="PASS")p[g]++; t++; if($1=="PASS")q++} END{for(g in n) printf "%-28s %d/%d\n",g,p[g],n[g] | "sort"; close("sort"); printf "TOTAL %d/%d passed\n",q,t}' "$R"
