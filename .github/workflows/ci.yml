@@ -17,8 +17,8 @@ jobs:
       - name: Install simulators and RISC-V toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog verilator yosys gcc-riscv64-unknown-elf \
-            binutils-riscv64-unknown-elf picolibc-riscv64-unknown-elf python3-numpy python-is-python3
+          sudo apt-get install -y verilator gcc-riscv64-unknown-elf \
+            binutils-riscv64-unknown-elf python-is-python3
           # Scripts expect the xPack prefix riscv-none-elf-*; alias Ubuntu's riscv64-unknown-elf-*.
           mkdir -p "$HOME/rvtc"
           for t in /usr/bin/riscv64-unknown-elf-*; do

@@ -7,6 +7,7 @@ ports of the core.
 ```bash
 ./bench.sh -f 100           # CoreMark: firmware, bitstream, program, capture the board's report
 ./bench.sh -b dhrystone     # Dhrystone 2.1
+./bench.sh -t 1              # the core with CAP_TRAP=1
 
 sw/build.sh coremark -n 10 -o build/cm.mem && ./sim.sh build/cm.mem    # same SoC in Verilator, no board
 ```

@@ -13,13 +13,13 @@
 <text x="300" y="30" text-anchor="middle" fill="#d62828" font-weight="bold">LOAD / STORE / AMO done → next instruction</text>
 
 <path d="M290 150 C275 90 140 90 115 150" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="200" y="82" text-anchor="middle" fill="#d62828" font-weight="bold">ALU / branch / custom-0 cap / trap</text>
+<text x="200" y="82" text-anchor="middle" fill="#d62828" font-weight="bold">ALU / branch / jump</text>
 
 <path d="M510 260 V330 H140 V212" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
 <text x="325" y="345" text-anchor="middle" fill="#d62828" font-weight="bold">MD (mul/div) done → next instruction</text>
 
 <path d="M510 380 V415 H80 V212" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="295" y="425" text-anchor="middle" fill="#d62828" font-weight="bold">Fault → no access, report, next instruction</text>
+<text x="295" y="425" text-anchor="middle" fill="#d62828" font-weight="bold">Refused → no access, report; next instruction or trap</text>
 
 <!-- forward transitions -->
 <line x1="172" y1="180" x2="238" y2="180" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
@@ -30,7 +30,7 @@
 <text x="380" y="222" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(18 380 222)">int mul / div</text>
 
 <line x1="322" y1="210" x2="456" y2="355" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
-<text x="350" y="300" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(32 350 300)">bounds check</text>
+<text x="350" y="300" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(32 350 300)">custom-0</text>
 
 <!-- states -->
 <rect x="68" y="150" width="104" height="60" rx="8" fill="#dff0d8" stroke="#4a9d3f" stroke-width="2.5"/>
@@ -41,14 +41,14 @@
 
 <rect x="458" y="65" width="104" height="60" rx="8" fill="#cfe2f3" stroke="#4a82b8" stroke-width="2.5"/>
 <text x="510" y="94" text-anchor="middle" font-size="16" font-weight="bold">MEM</text>
-<text x="510" y="114" text-anchor="middle" font-size="11" fill="#555">S_MEM / AMO RMW</text>
+<text x="510" y="114" text-anchor="middle" font-size="11" fill="#555">Check, then access</text>
 
 <rect x="458" y="205" width="104" height="60" rx="8" fill="#fce5cd" stroke="#c27ba0" stroke-width="2.5"/>
 <text x="510" y="241" text-anchor="middle" font-size="18" font-weight="bold">MD</text>
 
 <rect x="458" y="325" width="104" height="60" rx="8" fill="#f4cccc" stroke="#cc0000" stroke-width="2.5"/>
-<text x="510" y="355" text-anchor="middle" font-size="15" font-weight="bold">CAP CHECK</text>
-<text x="510" y="373" text-anchor="middle" font-size="11" fill="#555">Bounds &amp; Tag</text>
+<text x="510" y="355" text-anchor="middle" font-size="15" font-weight="bold">CAP UNIT</text>
+<text x="510" y="373" text-anchor="middle" font-size="11" fill="#555">Bounds &amp; Marks</text>
 
 <!-- architecture detail box on right -->
 <g transform="translate(620 40)">
@@ -57,12 +57,12 @@
   <line x1="20" y1="42" x2="260" y2="42" stroke="#ced4da" stroke-width="1.5"/>
   
   <rect x="20" y="55" width="240" height="42" rx="6" fill="#e8f4f8" stroke="#17a2b8" stroke-width="1.5"/>
-  <text x="140" y="75" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">In-Pipeline Capability Bounds</text>
-  <text x="140" y="90" text-anchor="middle" font-size="10" fill="#495057">Architectural {base, length} check</text>
+  <text x="140" y="75" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">Bounds Check of Every Access</text>
+  <text x="140" y="90" text-anchor="middle" font-size="10" fill="#495057">cap_base and cap_len, from registers</text>
   
   <rect x="20" y="108" width="240" height="42" rx="6" fill="#e2e3e5" stroke="#383d41" stroke-width="1.5"/>
-  <text x="140" y="128" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b1e21">Register Capability Tags</text>
-  <text x="140" y="143" text-anchor="middle" font-size="10" fill="#495057">Shadow tag bits on x0..x31</text>
+  <text x="140" y="128" text-anchor="middle" font-size="12" font-weight="bold" fill="#1b1e21">Pointer Marks</text>
+  <text x="140" y="143" text-anchor="middle" font-size="10" fill="#495057">One bit for each register x1..x31</text>
   
   <rect x="20" y="161" width="240" height="42" rx="6" fill="#d1ecf1" stroke="#0c5460" stroke-width="1.5"/>
   <text x="140" y="181" text-anchor="middle" font-size="12" font-weight="bold" fill="#0c5460">Atomics (RV32A) + AMOs</text>
@@ -77,7 +77,7 @@
   <text x="140" y="302" text-anchor="middle" font-size="10" fill="#495057">2-beat memory access (No Trap)</text>
 
   <rect x="20" y="320" width="240" height="28" rx="6" fill="#e2d9f3" stroke="#6f42c1" stroke-width="1.5"/>
-  <text x="140" y="339" text-anchor="middle" font-size="11" font-weight="bold" fill="#381577">Abstract Debug Port &amp; RVFI</text>
+  <text x="140" y="339" text-anchor="middle" font-size="11" font-weight="bold" fill="#381577">Traps, Interrupts, Debug Port, RVFI</text>
 </g>
 
 </g>

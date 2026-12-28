@@ -1,39 +1,45 @@
-<p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
+# MIST-S design notes
 
-# MIST-S
+The scalar core is the MIST-ES core with atomics; the capability unit is a module of its own. The instructions are described in the
+[README](../README.md).
 
-**RV32IMAC core with hardware bounds checking**. Part of the OR5 Labs core family.
+## Scalar core
 
-[![CI](https://github.com/OR5-LABS/mist_s/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/mist_s/actions/workflows/ci.yml)
+`shared/mist_es/rtl/mist_es_core.sv`: one instruction at a time, a fetch and an execute cycle for most instructions. Memories are
+synchronous: address in one cycle, data in the next. Interrupts are taken between instructions. The parameters `CAP` and
+`CAP_TRAP` connect the capability unit; with `CAP=0` the module is the one of the other cores of the family.
 
-> **Status: research prototype.** What has been tested is in [tests.md](../tests.md).
+## Bounds check
 
-## Purpose
+| Cycle | Load or store | Atomic |
+| :---: | :--- | :--- |
+| Execute | Address to a register; the unit prepares the limit for this number of bytes | the same |
+| Next | Two comparisons from registers: `cap_base` <= address < limit. The access is presented in this cycle only if both hold | the same |
 
-The core of the family that catches programming mistakes in memory accesses, on a complete RV32IMAC base.
+- **Limit:** the smaller of `cap_base + cap_len` and the end of the address space, minus the number of bytes, plus 1. So one
+  comparison covers the last byte, wrap-around included.
+- **Misaligned accesses:** the check covers all bytes of the access before the first word is accessed.
+- **Cost:** one clock cycle for each load and store; none for atomics.
 
-| | |
-|---|---|
-| ISA | RV32IMAC_Zifencei, no CSRs |
-| Specialty | Bounds checking of every load, store and atomic. |
-| License | MIT |
+## Capability unit
 
-## Microarchitecture
+`rtl/mist_s_cap.sv` holds base, length, valid bit and 31 marks. A capability instruction takes the core from its execute state to
+`S_VEC`, where it waits for the unit: first decode and read the mark, then check and finish. `CLDCAP` takes one more cycle for the data.
+A mark is written together with the register, so every register write removes it unless the write comes from `CMKPTR`.
 
-- Multi-cycle datapath with LR/SC and all nine AMO operations as a MEM-stage read-modify-write.
-- 16-bit compressed instructions expanded in fetch; PC steps by 2 or 4.
-- Bounds check in the MEM state, before the bus access; pointer marks for the 32 registers.
-- An instruction that faults goes to a TRAP state, which reports it and continues with the next instruction.
+## Refused access
 
-## Vendored dependencies
+No memory access, no register write, no change of an LR/SC reservation, and `minstret` does not count the instruction. With `CAP_TRAP=0`
+the core fetches the next instruction again, one cycle later than usual. With `CAP_TRAP=1` it takes a trap, which ends a
+reservation like every trap. A write to memory by any instruction ends a reservation too.
 
-- Stateless datapath leaf cells from the OR5-era Three-SIPP-ESR (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/three_sipp_esr/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/three_sipp_esr](https://github.com/OR5-LABS/three_sipp_esr).
-- Common test programs, linker script and `bin2hex.py` from the OR5 tree are vendored in `shared/sw/`.
+| Instruction | Clock cycles |
+| :--- | :---: |
+| ALU, branch, jump, CSR | 2 |
+| Store / misaligned over two words | 3 / 4 |
+| Load / misaligned over two words | 4 / 5 |
+| `LR` / `SC` / other atomics | 4 / 3 / 6 |
+| Multiply / divide | 4 / 37 to 38 |
+| Capability instructions / `CLDCAP` | 4 / 5 |
 
-## The OR5 family
-
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Measured in simulation without wait states. A 32-bit instruction that starts in the middle of a word takes one more cycle to fetch.
