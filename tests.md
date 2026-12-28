@@ -68,7 +68,9 @@ actions, and for both values of `CAP_TRAP`:
 - an access with any byte outside makes no bus access, writes no register and is reported as a fault with its address; it traps
   if and only if `CAP_TRAP=1`;
 - an access that is allowed is not refused;
-- `CLDCAP` and `CSTCAP` access memory only through a marked pointer, and only `CMKPTR` sets a mark;
+- `CLDCAP` and `CSTCAP` access memory only through a marked pointer; only `CMKPTR` sets a mark, and every other register write,
+  also by the debugger, removes it;
+- other faults are never reported or trapped as a refused access;
 - the bounds change only by the capability instructions.
 
 The rules in the proof are written separately from the RTL, byte by byte. The multiply and divide unit and the register file are

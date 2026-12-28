@@ -9,6 +9,8 @@
 //   C  an aligned or misaligned access that is inside is not refused
 //   D  CLDCAP and CSTCAP access memory only through a marked register
 //   E  a mark changes from 0 to 1 only when CMKPTR completes with an address inside the bounds
+//   G  every other register write, by an instruction or the debugger, removes the mark
+//   H  a fault that is not a refused access is not reported or trapped as one
 //   F  bounds and valid bit change only by the capability instructions
   wire [4:0]  s = u_core.state;
   wire [31:0] i = u_core.instr, x1 = u_core.rdata1;
@@ -51,6 +53,8 @@
     fv_bad_q  <= !rst && ends && ((fv_acc && !amo_mis && !fv_ok) || (is_mk && !fv_all_mk));     // a refused access ended
     fv_end_q  <= !rst && ends && not_done; fv_a_q <= fv_a; fv_pc_q <= u_core.pc;
   end
+  logic fv_wr_q; logic [4:0] fv_wrd_q;
+  always_ff @(posedge clk) begin fv_wr_q <= !rst && u_core.wr_we; fv_wrd_q <= u_core.wr_rd; end
   wire fv_all_mk = fv_in(fv_b0) && fv_in(fv_b1) && fv_in(fv_b2) && fv_in(fv_b3);
   // the limit that the unit must have prepared, from the bounds
   wire [33:0] fv_top = {2'b0, u_cap.base} + {2'b0, u_cap.len};
@@ -83,6 +87,7 @@
       if (c3) assert (is_ld && u_cap.q_refuse == !fv_ok);
 `endif
       // the properties
+      G_x0: assert (!u_cap.marks[0]);
       if (dmem_we) A_write: assert ((!dmem_be[0] || (fv_lane(2'd0) && fv_in({1'b0, dmem_addr}))) && (!dmem_be[1] || (fv_lane(2'd1) && fv_in({1'b0, dmem_addr} + 33'd1))) &&
                                     (!dmem_be[2] || (fv_lane(2'd2) && fv_in({1'b0, dmem_addr} + 33'd2))) && (!dmem_be[3] || (fv_lane(2'd3) && fv_in({1'b0, dmem_addr} + 33'd3))));
       if (dmem_re || dmem_we) A_bus: assert (fv_acc && fv_all && dmem_addr[1:0] == 2'b00 && (fv_lane(2'd0) || fv_lane(2'd1) || fv_lane(2'd2) || fv_lane(2'd3)));
@@ -94,6 +99,8 @@
         B_fault: assert (fault_valid == fv_end_q);
         if (fv_bad_q) B_report: assert (fault_valid && fault_cause == 4'd12 && fault_addr == fv_a_q && fault_pc == fv_pc_q);
         if (fv_bad_q) B_trap: assert (s == (CAP_TRAP ? 5'd13 : 5'd8) && u_core.tr_trap && !u_core.tr_irq && u_core.tr_cap && u_core.tr_cause == 4'd8 && u_core.tr_tval == fv_a_q && (CAP_TRAP || u_core.pc == fv_pc_q + {29'd0, u_core.instr_len}));
+        if (fv_end_q && !fv_bad_q) H_other: assert (fault_cause != 4'd12 && !u_core.tr_cap && s == 5'd13);
+        if (fv_wr_q && !fv_mint_q) G_mark: assert (!u_cap.marks[fv_wrd_q]);
         E_mark: assert ((u_cap.marks & ~fv_marks_q) == 32'd0 || fv_mint_q);
         F_cap: assert ((u_cap.base == fv_base_q && u_cap.len == fv_len_q && u_cap.valid == fv_val_q) || fv_cap_q);
       end
