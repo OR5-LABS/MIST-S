@@ -19,7 +19,7 @@
 // (dropping +NEG) returns to PASS — the checker is not vacuous.
 // ============================================================================
 `timescale 1ns/1ps
-module tb_mist_s_regtag #(parameter bit CAP_TRAP = 1'b0);
+module tb_mist_s_regtag #(parameter bit CAP_TRAP = 1'b1);
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;

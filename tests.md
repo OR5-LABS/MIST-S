@@ -1,8 +1,9 @@
 # Verification and test report: MIST-S
 
 MIST-S is a multi-cycle RV32IMAC core with Zicsr, Zifencei and Zicntr, machine mode only, that checks every data access against
-bounds set by software. The parameter `CAP_TRAP` selects what follows a refused access: the next instruction (0) or an exception (1).
-All results below belong to RTL commit `@C`. Simulator: Verilator 5.036.
+bounds set by software. A refused access raises an exception (`CAP_TRAP=1`, the default); with `CAP_TRAP=0` the program goes on.
+All results below belong to RTL commit `@C`. The long runs (sections 4, 5, 7, 8) and the planted bugs used `c5f2460`, which differs only
+in the default of `CAP_TRAP`; every test sets this parameter itself. Simulator: Verilator 5.036.
 
 ## 1. Summary
 

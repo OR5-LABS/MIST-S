@@ -28,7 +28,7 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_mist_s_debug #(parameter bit CAP_TRAP = 1'b0);
+module tb_mist_s_debug #(parameter bit CAP_TRAP = 1'b1);
   localparam int XLEN = 32;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;

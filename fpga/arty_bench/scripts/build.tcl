@@ -1,8 +1,8 @@
-# vivado -mode batch -source scripts/build.tcl -tclargs <firmware.mem> <CLK_MHZ> <out dir> [data memory in KB, default 32] [CAP_TRAP, default 0]
+# vivado -mode batch -source scripts/build.tcl -tclargs <firmware.mem> <CLK_MHZ> <out dir> [data memory in KB, default 32] [CAP_TRAP, default 1]
 # Exits non-zero (and writes no bitstream) if timing is not met.
 lassign $argv mem mhz out dkb ct
 if {$dkb eq ""} { set dkb 32 }
-if {$ct eq ""} { set ct 0 }
+if {$ct eq ""} { set ct 1 }
 set root [file normalize [file join [file dirname [info script]] ..]]
 set rtl  [file normalize $root/../../rtl]
 set cells [file normalize $root/../../shared/mist_es/rtl]

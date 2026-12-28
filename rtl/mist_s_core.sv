@@ -3,8 +3,8 @@
 // version with atomics, shared/mist_es/rtl, CAP=1) and the capability unit mist_s_cap.sv.
 //
 // An access outside the bounds reads and writes nothing and changes no register. Then
-//   CAP_TRAP=0  the program goes on with the next instruction;
-//   CAP_TRAP=1  the core takes an exception: mcause 24 (the first code for custom use), mtval = address.
+//   CAP_TRAP=1  (default) the core takes an exception: mcause 24 (the first code for custom use), mtval = address;
+//   CAP_TRAP=0  the program goes on with the next instruction.
 // Illegal instructions, misaligned atomics, ECALL and EBREAK are exceptions in both cases. The fault
 // outputs report each of them, and each refused access, for one clock cycle.
 //
@@ -19,7 +19,7 @@ module mist_s_core
   import mist_es_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
-  parameter bit              CAP_TRAP = 1'b0
+  parameter bit              CAP_TRAP = 1'b1
 )(
   input  logic              clk,
   input  logic              rst,

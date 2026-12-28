@@ -10,7 +10,7 @@ module arty_soc #(
   parameter int    BAUD       = 115_200,
   parameter int    IMEM_WORDS = 16384,
   parameter int    DRAM_WORDS = 8192,
-  parameter bit    CAP_TRAP   = 1'b0,
+  parameter bit    CAP_TRAP   = 1'b1,
   parameter        MEMFILE    = "firmware.mem"
 )(
   input  wire         clk,

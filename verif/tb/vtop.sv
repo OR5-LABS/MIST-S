@@ -2,7 +2,7 @@
 // The memory and devices are modelled in vtop.cpp.
 module vtop #(
   parameter logic [31:0] RESET_PC = 32'h8000_0000,
-  parameter bit CAP_TRAP = 1'b0
+  parameter bit CAP_TRAP = 1'b1
 )(
   input  wire        clk, rst,
   output wire [31:0] imem_addr, output wire imem_en, input wire [31:0] imem_rdata,

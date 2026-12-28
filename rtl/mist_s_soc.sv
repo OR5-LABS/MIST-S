@@ -12,7 +12,7 @@ module mist_s_soc
   parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
   parameter logic [XLEN-1:0] RESET_PC    = 32'h0000_0000,
-  parameter bit CAP_TRAP = 1'b0
+  parameter bit CAP_TRAP = 1'b1
 )(
   input  logic              clk,
   input  logic              rst,

@@ -4,6 +4,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 . tests/verdict.sh
-build_sim debug tb_mist_s_debug 0 tb/tb_mist_s_debug.sv
+build_sim debug tb_mist_s_debug 1 tb/tb_mist_s_debug.sv
 sim_expect_pass '^DEBUG: PASS$' sim/debug/run
 sim_expect_fail '^DEBUG: FAIL' sim/debug/run +NEG=1

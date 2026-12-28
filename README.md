@@ -25,7 +25,7 @@ An **RV32IMAC** core that catches programming mistakes in memory accesses: the h
 | **ISA** | `RV32IMAC_Zicsr_Zifencei_Zicntr` and capability instructions in the custom-0 opcode (`0x0B`) |
 | **Microarchitecture** | Multi-cycle, one instruction at a time |
 | **Memory Checking** | One pair of bounds, `cap_base` and `cap_len`, for all data accesses; a pointer mark for each register |
-| **Refused Access** | No effect, reported on output signals. Parameter `CAP_TRAP`: the program goes on (0, default), or an exception (1) |
+| **Refused Access** | No effect, exception, and a report on output signals |
 | **Privilege Modes** | Machine (M) |
 | **Interrupts** | Machine timer, software and external |
 | **Bus Interfaces** | Separate instruction and data ports for synchronous memories, with a wait input |
@@ -48,12 +48,12 @@ An **RV32IMAC** core that catches programming mistakes in memory accesses: the h
 
 Core only, placed and routed in the benchmark SoC with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slowest speed grade).
 
-| | `CAP_TRAP=0` | `CAP_TRAP=1` |
-| :--- | :---: | :---: |
-| Clock (timing met) | 100 MHz | 100 MHz |
-| LUTs | @L0 | @L1 |
-| Registers | @R0 | @R1 |
-| DSP blocks | 4 | 4 |
+| | |
+| :--- | :---: |
+| Clock (timing met) | 100 MHz |
+| LUTs | @L1 |
+| Registers | @R1 |
+| DSP blocks | 4 |
 
 ---
 
@@ -61,7 +61,7 @@ Core only, placed and routed in the benchmark SoC with AMD Vivado 2023.2 for the
 
 | Method | Result |
 | :--- | :--- |
-| Formal proof: every byte of every access is inside the bounds | proved, for both values of `CAP_TRAP` |
+| Formal proof: every byte of every access is inside the bounds | proved |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
 | Random programs with capability instructions and interrupts compared with Spike and a model of the capabilities | @SPK instructions, 0 differences |
 | Random programs compared with a second model | @LS instructions, 0 differences |
@@ -126,16 +126,15 @@ bounds only. Marks exist in registers, not in memory.
 
 ### Refused Accesses and Traps
 
-A refused instruction reads and writes nothing. With `CAP_TRAP=0` the program goes on with the next instruction. With
-`CAP_TRAP=1` the core takes an exception: `mcause` = 24, the first code for custom use, and `mtval` = address.
-All other faults are exceptions in both cases.
+A refused instruction reads and writes nothing, and the core takes an exception: `mcause` = 24, the first code for custom use,
+and `mtval` = address.
 
 The core also reports each instruction that was not executed for one clock cycle on `fault_valid`, `fault_cause`,
 `fault_pc` and `fault_addr`, for the system to act on, for example with a reset.
 
 | `fault_cause` | `mcause` | Meaning |
 | :---: | :---: | :--- |
-| 12 | 24, or no exception | Access outside the bounds, or `CLDCAP` / `CSTCAP` without a valid pointer |
+| 12 | 24 | Access outside the bounds, or `CLDCAP` / `CSTCAP` without a valid pointer |
 | 2 | 2 | Instruction not implemented |
 | 3, 11 | 3, 11 | `EBREAK` (after a debugger has set `dcsr.ebreakm` it halts the core instead), `ECALL` |
 | 4, 6 | 4, 6 | Misaligned `LR`, misaligned `SC` or other atomic |
@@ -143,6 +142,9 @@ The core also reports each instruction that was not executed for one clock cycle
 A trap handler runs with the bounds of the program. If it uses memory, it must open them first and restore them at the
 end; `sw/trap_test.S` (check 9) shows this with one free register. A handler that saves and restores registers in memory
 removes their marks: it must read them with `CGETREGTAG` and set them again with `CMKPTR`.
+
+**Option without exception:** with the parameter `CAP_TRAP=0` a refused access does not trap. It still has no effect and is still
+reported on the fault outputs, and the program goes on with the next instruction. All other faults trap as before. The tests cover both values.
 
 ---
 

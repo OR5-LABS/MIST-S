@@ -1,6 +1,6 @@
 // MIST-S with synchronous memories. The outputs are registered: they describe the
 // instruction that finished in the previous cycle, and the state before it.
-module dut #(parameter bit SECURE = 0, STALL = 0, CAP_TRAP = 0) (
+module dut #(parameter bit SECURE = 0, STALL = 0, CAP_TRAP = 1) (
   input wire clk, rst, input wire [2:0] irq,      // external, software, timer
   output logic rv, output logic [31:0] rpc, rin, output logic rwe, output logic [4:0] rrd, output logic [31:0] rval,
   output logic rtrap, rirq, output logic [2:0] rmip, rimip, rhigh,   // it trapped; an interrupt was taken before it; lines: seen by it, at the interrupt, high all the time

@@ -4,9 +4,9 @@
 # A7-100T and records the board's own report in results/. Needs vivado and
 # riscv-none-elf-gcc on PATH. Clocks: 10..120 MHz in steps of 5.
 set -euo pipefail
-D=$(cd "$(dirname "$0")" && pwd); B=coremark; MHZ=100; CT=0
+D=$(cd "$(dirname "$0")" && pwd); B=coremark; MHZ=100; CT=1
 while getopts b:f:t: o; do case $o in b) B=$OPTARG;; f) MHZ=$OPTARG;; t) CT=$OPTARG;; *) exit 1;; esac; done
-DKB=32; T=${MHZ}MHz; [ $CT = 1 ] && T=${T}_trap; O=$D/build/${B}_$T; mkdir -p "$O" "$D/results"
+DKB=32; T=${MHZ}MHz; [ $CT = 0 ] && T=${T}_notrap; O=$D/build/${B}_$T; mkdir -p "$O" "$D/results"
 bash "$D/sw/build.sh" $B -f $MHZ -o "$O/$B.mem"
 vivado -mode batch -nojournal -log "$O/build.log" -source "$D/scripts/build.tcl" -tclargs "$O/$B.mem" $MHZ "$O" $DKB $CT > /dev/null \
   || { grep -hE '^RESULT|^ERROR' "$O/build.log"; exit 1; }

@@ -1,7 +1,7 @@
 // MIST-S with synchronous memories. The outputs are registered: they describe the instruction that finished in the
 // previous cycle; the fault report of the core belongs to the same cycle.
 // STALL=1: every access waits a random number of cycles. Read data is there for one cycle, else there is garbage.
-module dut #(parameter bit CAP_TRAP = 0, STALL = 0) (input wire clk, rst, output logic rv, output logic [31:0] rpc, rin, output logic rwe, output logic [4:0] rrd, output logic [31:0] rval,
+module dut #(parameter bit CAP_TRAP = 1, STALL = 0) (input wire clk, rst, output logic rv, output logic [31:0] rpc, rin, output logic rwe, output logic [4:0] rrd, output logic [31:0] rval,
   output wire fv, output wire [3:0] fc, output wire [31:0] fpc, fa, output logic wv, output logic [31:0] wa, wd, output logic [3:0] wb);
   wire [31:0] ia, da, dw; wire ien, dre, dwe; wire [3:0] dbe; wire cv, cwe; wire [31:0] cpc, cin, cval; wire [4:0] crd;
   logic [31:0] mem [0:65535] /*verilator public_flat_rw*/;

@@ -3,7 +3,7 @@
 module arty_top #(
   parameter int CLK_MHZ = 100,
   parameter int DRAM_KB = 32,
-  parameter bit CAP_TRAP = 1'b0,
+  parameter bit CAP_TRAP = 1'b1,
   parameter     MEMFILE = "firmware.mem"
 )(
   input  wire       CLK100,

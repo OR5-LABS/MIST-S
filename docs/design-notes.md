@@ -29,9 +29,9 @@ A mark is written together with the register, so every register write removes it
 
 ## Refused access
 
-No memory access, no register write, no change of an LR/SC reservation, and `minstret` does not count the instruction. With `CAP_TRAP=0`
-the core fetches the next instruction again, one cycle later than usual. With `CAP_TRAP=1` it takes a trap, which ends a
-reservation like every trap. A write to memory by any instruction ends a reservation too.
+No memory access, no register write, and `minstret` does not count the instruction. The core takes a
+trap, which ends a reservation like every trap. With `CAP_TRAP=0` the reservation stays, and the core fetches the next instruction again,
+one cycle later than usual. A write to memory by any instruction ends a reservation too.
 
 | Instruction | Clock cycles |
 | :--- | :---: |
