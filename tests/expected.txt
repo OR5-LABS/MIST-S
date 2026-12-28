@@ -3,4 +3,4 @@ run_cap.sh 0 6 0
 run_debug.sh 0 1 4
 run_random.sh 0 4 0
 run_regtag.sh 0 2 8
-run_rvfi.sh 0 2 563
+run_rvfi.sh 0 2 647

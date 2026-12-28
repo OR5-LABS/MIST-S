@@ -1,0 +1,33 @@
+MIST-S on the Digilent Arty A7-100T (xc7a100tcsg324-1), Vivado 2023.2, RTL commit 345a14c. Place and route only: not yet run on the board. The build with CAP_TRAP=0 is from c5f2460, the same RTL apart from the default of CAP_TRAP.
+
+CAP_TRAP=1, clock 100 MHz: WNS +0.427 ns, WHS +0.103 ns after routing
+| Design       : arty_top
+|      Instance     |      Module     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
+| arty_top          |           (top) |       2307 |       2263 |      44 |    0 | 1128 |     24 |      0 |          4 |
+|   (arty_top)      |           (top) |          1 |          1 |       0 |    0 |    4 |      0 |      0 |          0 |
+|   u_soc           |        arty_soc |       2306 |       2262 |      44 |    0 | 1124 |     24 |      0 |          4 |
+|     (u_soc)       |        arty_soc |         58 |         58 |       0 |    0 |  137 |     24 |      0 |          0 |
+|     u_core        |     mist_s_core |       2249 |       2205 |      44 |    0 |  987 |      0 |      0 |          4 |
+|       (u_core)    |     mist_s_core |          9 |          9 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       u_cap       |      mist_s_cap |        154 |        154 |       0 |    0 |  173 |      0 |      0 |          0 |
+|       u_core      |    mist_es_core |       2120 |       2076 |      44 |    0 |  814 |      0 |      0 |          4 |
+|         (u_core)  |    mist_es_core |       1213 |       1213 |       0 |    0 |  324 |      0 |      0 |          0 |
+|         g_rf.u_rf | mist_es_regfile |         72 |         28 |      44 |    0 |    0 |      0 |      0 |          0 |
+|         u_csr     |     mist_es_csr |        556 |        556 |       0 |    0 |  330 |      0 |      0 |          0 |
+|         u_md      |  mist_es_muldiv |        282 |        282 |       0 |    0 |  160 |      0 |      0 |          4 |
+
+CAP_TRAP=0, clock 100 MHz: WNS +0.381 ns, WHS +0.152 ns after routing
+| Design       : arty_top
+|      Instance     |      Module     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
+| arty_top          |           (top) |       2309 |       2265 |      44 |    0 | 1127 |     24 |      0 |          4 |
+|   (arty_top)      |           (top) |          1 |          1 |       0 |    0 |    4 |      0 |      0 |          0 |
+|   u_soc           |        arty_soc |       2308 |       2264 |      44 |    0 | 1123 |     24 |      0 |          4 |
+|     (u_soc)       |        arty_soc |         58 |         58 |       0 |    0 |  137 |     24 |      0 |          0 |
+|     u_core        |     mist_s_core |       2251 |       2207 |      44 |    0 |  986 |      0 |      0 |          4 |
+|       (u_core)    |     mist_s_core |          9 |          9 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       u_cap       |      mist_s_cap |        158 |        158 |       0 |    0 |  173 |      0 |      0 |          0 |
+|       u_core      |    mist_es_core |       2120 |       2076 |      44 |    0 |  813 |      0 |      0 |          4 |
+|         (u_core)  |    mist_es_core |       1193 |       1193 |       0 |    0 |  323 |      0 |      0 |          0 |
+|         g_rf.u_rf | mist_es_regfile |         72 |         28 |      44 |    0 |    0 |      0 |      0 |          0 |
+|         u_csr     |     mist_es_csr |        561 |        561 |       0 |    0 |  330 |      0 |      0 |          0 |
+|         u_md      |  mist_es_muldiv |        297 |        297 |       0 |    0 |  160 |      0 |      0 |          4 |

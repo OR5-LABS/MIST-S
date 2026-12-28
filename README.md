@@ -51,8 +51,8 @@ Core only, placed and routed in the benchmark SoC with AMD Vivado 2023.2 for the
 | | |
 | :--- | :---: |
 | Clock (timing met) | 100 MHz |
-| LUTs | @L1 |
-| Registers | @R1 |
+| LUTs | 2,249 |
+| Registers | 987 |
 | DSP blocks | 4 |
 
 ---
@@ -63,8 +63,8 @@ Core only, placed and routed in the benchmark SoC with AMD Vivado 2023.2 for the
 | :--- | :--- |
 | Formal proof: every byte of every access is inside the bounds | proved |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
-| Random programs with capability instructions and interrupts compared with Spike and a model of the capabilities | @SPK instructions, 0 differences |
-| Random programs compared with a second model | @LS instructions, 0 differences |
+| Random programs with capability instructions and interrupts compared with Spike and a model of the capabilities | 16,000,000 instructions, 0 differences |
+| Random programs compared with a second model | 80,000,000 instructions, 0 differences |
 | Upstream `riscv-tests` for RV32IMAC and machine mode | 76 / 78; the others test triggers and memory protection |
 
 Details: [tests.md](tests.md).

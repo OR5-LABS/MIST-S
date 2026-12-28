@@ -2,16 +2,16 @@
 
 MIST-S is a multi-cycle RV32IMAC core with Zicsr, Zifencei and Zicntr, machine mode only, that checks every data access against
 bounds set by software. A refused access raises an exception (`CAP_TRAP=1`, the default); with `CAP_TRAP=0` the program goes on.
-All results below belong to RTL commit `@C`. The long runs (sections 4, 5, 7, 8) and the planted bugs used `c5f2460`, which differs only
-in the default of `CAP_TRAP`; every test sets this parameter itself. Simulator: Verilator 5.036.
+All results below belong to RTL commit `345a14c`. The proof, the long runs and the planted bugs
+(sections 3 to 8) used the RTL of `c5f2460`, which differs only in the default of `CAP_TRAP`; those tests set this parameter themselves. Simulator: Verilator 5.036.
 
 ## 1. Summary
 
 | Method | Result |
 | :--- | :--- |
 | Formal proof of the capability bounds | proved, for any program and any bounds, for both values of `CAP_TRAP` |
-| Random programs compared with Spike and a model of the capabilities, interrupts included | @SPK instructions, 0 differences |
-| Random programs compared with a second model | @LS instructions, 0 differences |
+| Random programs compared with Spike and a model of the capabilities, interrupts included | 16,000,000 instructions, 0 differences |
+| Random programs compared with a second model | 80,000,000 instructions, 0 differences |
 | RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **145 / 145**, for both values of `CAP_TRAP` |
 | Upstream `riscv-tests` (`d11abcf`) | 76 / 78, for both values of `CAP_TRAP` |
 | Repository regression (`run_tests.sh`) | 6 / 6 scripts |
@@ -28,7 +28,7 @@ in the default of `CAP_TRAP`; every test sets this parameter itself. Simulator: 
 | `run_cap.sh` | The rules in the first table below, the report of 12 faults (cause, PC, address), and the exceptions in the second table | 6 | 0 |
 | `run_regtag.sh` | Pointer marks, with 2 negative controls | 2 | 8 |
 | `run_debug.sh` | Halt, resume, register and CSR access; a register written by the debugger is no pointer; with a negative control | 1 | 4 |
-| `run_rvfi.sh` | Consistency of the RVFI trace, with 5 negative controls | 2 | @RVFI |
+| `run_rvfi.sh` | Consistency of the RVFI trace, with 5 negative controls | 2 | 647 |
 | `run_random.sh` | 40 random programs of 20,000 instructions against a model, with and without wait states | 4 | 0 |
 
 `sw/cap_test.S`:
@@ -85,23 +85,71 @@ C++ (`verif/spike/cap.h`) decides about each access and executes the capability 
 instruction the bench compares the address, the register result, the memory writes, the trap state, the bounds, the valid bit, all
 marks and the fault report.
 
-@SPKTAB
+| | |
+| :--- | ---: |
+| Instructions, half of them with wait states, half with `CAP_TRAP=1` | 16,000,000 |
+| Traps | 514,270 |
+| Interrupts | 1,097,328 |
+| Capability instructions | 1,030,577 |
+| Refused: loads and stores / atomics / `CMKPTR`, `CLDCAP`, `CSTCAP` | 247,597 / 85,246 / 166,274 |
+| Refused although a part of the bytes is inside | 11,088 |
+| Refused at the end of the address space | 680 |
+| Unused codes of the capability opcode | 25,979 |
+| Differences | 0 |
+
+The same 500 programs of 8,000 instructions run in each of the four configurations.
 
 ## 5. Comparison with a second model
 
 Shorter programs with data addresses close to randomly chosen bounds, also at the end of the address space, against an independently
 written instruction-set model (`verif/lockstep/`), without interrupts. Half of the runs have wait states.
 
-@LSTAB
+| `CAP_TRAP` | Wait states | Instructions | Refused accesses | Other faults | Memory writes | Differences |
+| :---: | :---: | ---: | ---: | ---: | ---: | :---: |
+| 0 | no | 20,000,000 | 2,043,127 | 654,184 | 260,732 | 0 |
+| 0 | yes | 20,000,000 | 2,043,127 | 654,184 | 260,732 | 0 |
+| 1 | no | 20,000,000 | 805,514 | 258,000 | 103,929 | 0 |
+| 1 | yes | 20,000,000 | 805,514 | 258,000 | 103,929 | 0 |
+
+The same 1,000 programs of 20,000 instructions run in each configuration.
 
 ## 6. Planted bugs
 
-@N bugs were planted, one at a time, in copies of the RTL. Every bug was found by at least one method:
+25 bugs were planted, one at a time, in copies of the RTL. Every bug was found by at least one method:
 
-@PLTAB
+| Planted bug | Directed | Model | Spike | Proof |
+| :--- | :---: | :---: | :---: | :---: |
+| A refused load or store still accesses memory | yes | yes | yes | yes |
+| A refused `SC` writes memory | yes | no | yes | yes |
+| A refused atomic reads memory, without using the value | no | no | no | yes |
+| Atomics are not checked | yes | yes | yes | yes |
+| `minstret` counts a refused access | yes | no | yes | no |
+| A trap after a refused access gets cause 24 added | yes | yes | yes | yes |
+| `mtval` and `fault_addr` are 0 for a refused access | yes | yes | yes | yes |
+| A refused `SC` ends the reservation (`CAP_TRAP=0`) | yes | no | no | no |
+| A refused `LR` makes a reservation | yes | no | yes | no |
+| A refused access writes `rd` | yes | yes | yes | yes |
+| `fault_pc` is the next PC | yes | yes | yes | yes |
+| A refused access after an interrupt is reported like an interrupt | no | no | no | yes |
+| An access may run past the end of the address space | yes | yes | yes | yes |
+| The last byte of a word is not checked | yes | yes | yes | yes |
+| The first byte inside the bounds is refused | yes | yes | yes | yes |
+| Limit not clamped at 0 for very small bounds | yes | yes | yes | yes |
+| The valid bit is ignored | yes | yes | yes | yes |
+| `CLDCAP` and `CSTCAP` accept a pointer that is not aligned | yes | yes | yes | yes |
+| `CSTCAP` accepts a pointer without mark | yes | yes | yes | yes |
+| Other instructions do not remove the mark | yes | yes | yes | yes |
+| A refused `CMKPTR` sets the mark | yes | yes | yes | yes |
+| `CSETBOUNDS` does not set the valid bit | yes | yes | yes | no |
+| `CCHECK` checks four bytes | yes | yes | yes | yes |
+| An unused `funct7` is accepted | yes | no | no | yes |
+| `CLDCAP` does not wait for the memory | no | yes | yes | no |
 
 "Directed": `build.sh`, `run_cap.sh`, `run_regtag.sh`, `run_debug.sh`, `run_rvfi.sh`. "Model": `run_random.sh`. "Spike": up to 60 programs for
 each of the four configurations.
+
+Five entries were "no" at first and led to better tests: the proof now also covers the removal of marks and the cause of other faults,
+and the directed tests cover a refused `SC`, a refused `LR` and bounds at address 0. Their "yes" comes from the repeated runs.
 
 ## 7. RISC-V architecture tests
 
@@ -133,7 +181,10 @@ Every test compares its results with values computed by the Sail RISC-V model.
 AMD Vivado 2023.2, benchmark SoC with code and data in block RAM on the Arty A7-100T (`xc7a100tcsg324-1`), after place and route, without
 timing exceptions for paths in the core:
 
-@FPGA
+| `CAP_TRAP` | Clock | Setup slack | Hold slack | LUTs of the core | Registers of the core | DSP blocks |
+| :---: | :---: | :---: | :---: | ---: | ---: | :---: |
+| 1 | 100 MHz | +0.427 ns | +0.103 ns | 2,249 | 987 | 4 |
+| 0 | 100 MHz | +0.381 ns | +0.152 ns | 2,251 | 986 | 4 |
 
 The core has not run on the board yet, so there are no benchmark scores. Report:
 [fpga/arty_bench/results/](fpga/arty_bench/results/).
