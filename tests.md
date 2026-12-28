@@ -1,31 +1,34 @@
 # Verification and test report: MIST-S
 
-MIST-S is a multi-cycle RV32IMAC core that checks every data access against bounds set by software. It has
-no CSRs and no trap handler. All results below belong to RTL commit `53b8421`. Simulators: Verilator 5.036
-and Icarus Verilog 12.
+MIST-S is a multi-cycle RV32IMAC core with Zicsr, Zifencei and Zicntr, machine mode only, that checks every data access against
+bounds set by software. The parameter `CAP_TRAP` selects what follows a refused access: the next instruction (0) or an exception (1).
+All results below belong to RTL commit `@C`. Simulator: Verilator 5.036.
 
 ## 1. Summary
 
 | Method | Result |
 | :--- | :--- |
-| Formal proof of the capability bounds | proved, for any program and any bounds |
-| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), unprivileged | **89 / 89** |
-| Upstream `riscv-tests` (`d11abcf`) | 62 / 62 |
-| Random programs compared with an instruction-set model | 3,000,000 instructions, 0 differences |
-| Repository regression (`run_tests.sh`) | 5 / 5 scripts |
+| Formal proof of the capability bounds | proved, for any program and any bounds, for both values of `CAP_TRAP` |
+| Random programs compared with Spike and a model of the capabilities, interrupts included | @SPK instructions, 0 differences |
+| Random programs compared with a second model | @LS instructions, 0 differences |
+| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **145 / 145**, for both values of `CAP_TRAP` |
+| Upstream `riscv-tests` (`d11abcf`) | 76 / 78, for both values of `CAP_TRAP` |
+| Repository regression (`run_tests.sh`) | 6 / 6 scripts |
 
 ## 2. Repository regression
 
 `run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
-`tests/expected.txt`. FAIL lines come from negative controls, which must fail.
+`tests/expected.txt`. FAIL lines come from negative controls, which must fail. All scripts except `run_debug.sh` test both values of
+`CAP_TRAP`.
 
 | Script | What it checks | PASS lines | FAIL lines |
 | :--- | :--- | :---: | :---: |
-| `build.sh` | Smoke program: bounds, atomics, misaligned accesses | 1 | 0 |
-| `run_cap.sh` | The rules in the table below, and the report of 12 faults: cause, PC and address | 2 | 0 |
-| `run_debug.sh` | Halt, resume, register access; a register written by the debugger is no pointer | 1 | 0 |
-| `run_regtag.sh` | Pointer marks, with 2 negative controls | 1 | 4 |
-| `run_rvfi.sh` | Consistency of the retirement trace, with 5 negative controls | 1 | 545 |
+| `build.sh` | Smoke program: bounds, atomics, misaligned accesses | 2 | 0 |
+| `run_cap.sh` | The rules in the first table below, the report of 12 faults (cause, PC, address), and the exceptions in the second table | 6 | 0 |
+| `run_regtag.sh` | Pointer marks, with 2 negative controls | 2 | 8 |
+| `run_debug.sh` | Halt, resume, register and CSR access; a register written by the debugger is no pointer; with a negative control | 1 | 4 |
+| `run_rvfi.sh` | Consistency of the RVFI trace, with 5 negative controls | 2 | @RVFI |
+| `run_random.sh` | 40 random programs of 20,000 instructions against a model, with and without wait states | 4 | 0 |
 
 `sw/cap_test.S`:
 
@@ -43,23 +46,63 @@ and Icarus Verilog 12.
 | 11 | While the valid bit is clear, no access happens |
 | 12 | `CCHECK` is exact |
 
+`sw/trap_test.S`:
+
+| Check | Rule |
+| :---: | :--- |
+| 0, 1, 2 | Refused loads, stores, atomics and pointer instructions: no trap with `CAP_TRAP=0`; with `CAP_TRAP=1` cause 24, address and PC |
+| 3 | They wrote nothing |
+| 4 | Illegal instructions, misaligned atomics and `ECALL` trap for both values, also while the valid bit is clear |
+| 5 | An unused code of the capability opcode does not change the bounds |
+| 6 | A refused store does not touch a reservation; a trap ends it |
+| 7 | `minstret` does not count a refused access |
+| 8 | `EBREAK` traps with its address |
+| 9 | Code with one free register can open the bounds, use memory and restore them |
+
 ## 3. Formal proof of the capability bounds
 
-`tests/formal/cap_bounds.sh` proves with k-induction, for any program, any bounds and any debugger actions:
+`tests/formal/cap_bounds.sh` proves with k-induction, for any program, any bounds, any wait states, any interrupts and any debugger
+actions, and for both values of `CAP_TRAP`:
 
 - every byte that a load, store, atomic, `CLDCAP` or `CSTCAP` uses or changes is inside the bounds;
-- an access with any byte outside makes no bus access, writes no register and is reported as a fault;
+- an access with any byte outside makes no bus access, writes no register and is reported as a fault with its address; it traps
+  if and only if `CAP_TRAP=1`;
 - an access that is allowed is not refused;
 - `CLDCAP` and `CSTCAP` access memory only through a marked pointer, and only `CMKPTR` sets a mark;
 - the bounds change only by the capability instructions.
 
-The rules in the proof are written separately from the RTL, byte by byte. The multiply and divide unit is
-replaced by one with arbitrary results, because no property depends on it.
+The rules in the proof are written separately from the RTL, byte by byte. The multiply and divide unit and the register file are
+replaced by ones with arbitrary results, because no property depends on them. With `CAP=0` the scalar core in `shared/mist_es` is
+formally equivalent to the one of MIST-EP2 (`0014505`).
 
-## 4. RISC-V architecture tests
+## 4. Comparison with Spike
 
-Every test compares its results with values computed by the Sail RISC-V model. The privileged tests need
-CSRs and traps, which this core does not have.
+Random programs run at the same time on the RTL and on Spike, the RISC-V reference simulator, configured as RV32IMAC. A model in
+C++ (`verif/spike/cap.h`) decides about each access and executes the capability instructions on the registers of Spike. After every
+instruction the bench compares the address, the register result, the memory writes, the trap state, the bounds, the valid bit, all
+marks and the fault report.
+
+@SPKTAB
+
+## 5. Comparison with a second model
+
+Shorter programs with data addresses close to randomly chosen bounds, also at the end of the address space, against an independently
+written instruction-set model (`verif/lockstep/`), without interrupts. Half of the runs have wait states.
+
+@LSTAB
+
+## 6. Planted bugs
+
+@N bugs were planted, one at a time, in copies of the RTL. Every bug was found by at least one method:
+
+@PLTAB
+
+"Directed": `build.sh`, `run_cap.sh`, `run_regtag.sh`, `run_debug.sh`, `run_rvfi.sh`. "Model": `run_random.sh`. "Spike": up to 60 programs for
+each of the four configurations.
+
+## 7. RISC-V architecture tests
+
+Every test compares its results with values computed by the Sail RISC-V model.
 
 | Group | Passed |
 | :--- | :---: |
@@ -67,47 +110,36 @@ CSRs and traps, which this core does not have.
 | M, Zmmul | 12 / 12 |
 | Zaamo, Zalrsc | 11 / 11 |
 | Zca | 26 / 26 |
-| Zifencei | 1 / 1 |
-| **Total** | **89 / 89** |
+| Zicsr, Zicntr, Zifencei | 9 / 9 |
+| Exceptions | 7 / 7 |
+| Interrupts | 12 / 12 |
+| Machine-mode CSRs and trap return (Sm) | 29 / 29 |
+| **Total** | **145 / 145** |
 
-## 5. Upstream riscv-tests
+## 8. Upstream riscv-tests
 
-`rv32ui`, `rv32um`, `rv32ua` and `rv32uc`: 62 of 62 pass. The usual environment of these tests needs CSRs, so
-a small one was used that starts the test directly and reports the result with a store.
+`rv32ui`, `rv32um`, `rv32ua`, `rv32uc` and `rv32mi`: 76 / 78 pass.
 
-## 6. Random programs
+| Test | Reason |
+| :--- | :--- |
+| `rv32mi/breakpoint` | Tests trigger registers, which this core does not have |
+| `rv32mi/pmpaddr` | Tests physical memory protection, which this core does not have |
 
-Random programs run at the same time on the RTL and on an independently written instruction-set model
-(`verif/lockstep/`). After every instruction the bench compares the address, the register result, the memory
-writes, and for a fault its cause and address. Data addresses lie close to randomly chosen bounds, including
-bounds at the end of the address space.
+## 9. FPGA implementation
 
-| Instructions | Faults, bounds or pointer | Faults, other causes | Memory writes | Differences |
-| ---: | ---: | ---: | ---: | :---: |
-| 3,000,000 | 604,531 | 193,904 | 77,284 | 0 |
+AMD Vivado 2023.2, benchmark SoC with code and data in block RAM on the Arty A7-100T (`xc7a100tcsg324-1`), after place and route, without
+timing exceptions for paths in the core:
 
-Six bugs planted in copies of the RTL, among them the missing check of the end of a word access, were all found.
+@FPGA
 
-## 7. Instruction timing
+The core has not run on the board yet, so there are no benchmark scores. Report:
+[fpga/arty_bench/results/](fpga/arty_bench/results/).
 
-Clock cycles, measured in simulation with a memory that answers in the same cycle:
-
-| Instruction | Cycles |
-| :--- | :---: |
-| ALU, branch, jump | 4 |
-| Load, store, `LR`, `SC` | 5, misaligned over two words 6 |
-| Other atomics | 6 |
-| Multiply | 6 |
-| Divide, remainder | 38, by zero 6 |
-| `CMKPTR`, `CLDCAP`, `CSTCAP` | 5 |
-
-The bounds check is part of the memory cycle and takes no extra one. A 32-bit instruction that starts in the middle of a word takes one more cycle to fetch.
-
-## 8. Reproducing the results
+## 10. Reproducing the results
 
 ```bash
-./run_tests.sh                          # section 2, needs Icarus Verilog and a RISC-V GCC
+./run_tests.sh                          # section 2, needs Verilator, Python and a RISC-V GCC
 tests/formal/cap_bounds.sh <work dir>   # section 3, needs yosys with slang and Boolector
 ```
 
-Architecture tests and random programs: [verif/README.md](verif/README.md).
+Architecture tests and random programs: [verif/README.md](verif/README.md). FPGA: [fpga/arty_bench/](fpga/arty_bench/).
