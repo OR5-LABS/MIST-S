@@ -186,8 +186,19 @@ timing exceptions for paths in the core:
 | 1 | 100 MHz | +0.427 ns | +0.103 ns | 2,249 | 987 | 4 |
 | 0 | 100 MHz | +0.381 ns | +0.152 ns | 2,251 | 986 | 4 |
 
-The core has not run on the board yet, so there are no benchmark scores. Report:
-[fpga/arty_bench/results/](fpga/arty_bench/results/).
+Digilent Arty A7-100T, `CAP_TRAP` = 1, 100 MHz, code and data in block RAM. Each run is timed by the cycle counter of the SoC and by the
+PC that receives the report:
+
+| | CoreMark | Dhrystone 2.1 |
+| :--- | :---: | :---: |
+| Score | **164.6 CoreMark**, 1.646 per MHz | **63.9 DMIPS**, 0.639 per MHz |
+| Iterations | 5,000 | 500,000 |
+| Cycles | 3,036,971,154 | 445,000,042 |
+| Time from the cycle counter | 30.37 s | 4.45 s |
+| Time measured by the PC | 30.37 s | 4.46 s |
+| Result check | Checksums correct | Correct |
+
+Logs and reports: [fpga/arty_bench/results/](fpga/arty_bench/results/).
 
 ## 10. Reproducing the results
 

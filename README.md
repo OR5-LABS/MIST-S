@@ -44,6 +44,19 @@ An **RV32IMAC** core that catches programming mistakes in memory accesses: the h
 
 ---
 
+## Performance
+
+Measured on a Digilent Arty A7-100T, code and data in on-chip block RAM, GCC 14.2.0. CoreMark uses the unmodified EEMBC sources and runs for more than 10 seconds; Dhrystone is built without inlining. The bounds are checked for every load and store; that takes one clock cycle for each.
+
+| Benchmark | 100 MHz |
+| :--- | :---: |
+| CoreMark, `rv32im` | **164.6 CoreMark**, 1.646 CoreMark/MHz |
+| Dhrystone 2.1 | **63.9 DMIPS**, 0.639 DMIPS/MHz |
+
+Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
+
+---
+
 ## FPGA Implementation
 
 Core only, placed and routed in the benchmark SoC with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slowest speed grade).
