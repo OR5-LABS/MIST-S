@@ -21,9 +21,11 @@
 #
 # tohost==1 -> PASS, tohost==2 -> FAIL.  Each mismatch jumps to `fail`.
 # ============================================================================
+#include "skip_trap.inc"
     .section .text.init, "ax"
     .globl _start
 _start:
+    SKIP_TRAPS
     li   sp, 0x80008000
 
     # Install a bounds capability [0x80000000, 0x80001000) via CSETBOUNDS (f3=0).

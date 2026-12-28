@@ -1,7 +1,8 @@
 // cap_test.S - the capability rules of MIST-S: bounds, register tags, atomics.
-// The core skips an instruction that faults and changes nothing, so every check looks at the
-// destination register and at the memory. tohost = 1 when all checks pass, else bit n+1 is
+// An instruction that is refused changes nothing. The program goes on behind it, directly (CAP_TRAP=0) or
+// through the trap handler, so every check looks at the destination register and at the memory. tohost = 1 when all checks pass, else bit n+1 is
 // set for each check n that failed.
+#include "skip_trap.inc"
     .option norvc
     .equ BUF, 0x80000100
     .equ OLD, 0x5A5A5A5A
@@ -72,6 +73,7 @@
     .section .text.init, "ax"
     .globl _start
 _start:
+    SKIP_TRAPS
     li   s11, 0
     li   s1, BUF
     li   s2, 0x99999999

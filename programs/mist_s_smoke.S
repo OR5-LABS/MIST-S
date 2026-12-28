@@ -28,9 +28,11 @@
 #        wide cap), narrow the cap so that word is OOB, attempt to overwrite it
 #        (suppressed + trap-resume), widen again and load it back: it must still
 #        hold the pre-seeded value, proving the store never landed.
+#include "skip_trap.inc"
     .section .text.init, "ax"
     .globl _start
 _start:
+    SKIP_TRAPS
     li   sp, 0x80008000
 
     # ---- (0) arithmetic + M-extension self-check --------------------------

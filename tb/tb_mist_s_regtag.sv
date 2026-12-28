@@ -2,8 +2,8 @@
 // tb_mist_s_regtag.sv — self-checking testbench for the REGISTER capability
 // tag deepening of mist_s_core.
 //
-//   vvp sim/tb_mist_s_regtag +IMEM=programs/build/mist_s_regtag.hex
-//   vvp sim/tb_mist_s_regtag +IMEM=... +NEG=1   (negative control)
+//   run +IMEM=programs/build/mist_s_regtag.hex
+//   run +IMEM=... +NEG=1   (negative control)
 //
 // The directed program (mist_s_regtag.S) drives tohost=1 on PASS, 2 on the
 // first mismatch. The whole feature is exercised architecturally: CMKPTR mints
@@ -19,16 +19,17 @@
 // (dropping +NEG) returns to PASS — the checker is not vacuous.
 // ============================================================================
 `timescale 1ns/1ps
-module tb_mist_s_regtag;
+module tb_mist_s_regtag #(parameter bit CAP_TRAP = 1'b0);
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  mist_s_soc dut(
+  mist_s_soc #(.CAP_TRAP(CAP_TRAP)) dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
-    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
+    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval),
+    .fault_valid(), .fault_cause(), .fault_pc(), .fault_addr()
   );
 
   string imem_file; integer i; integer neg = 0;
@@ -48,19 +49,16 @@ module tb_mist_s_regtag;
   //           check already mismatches -> FAIL. Coarse but conclusive: the tag
   //           file's contents are observed by the program.
   //   NEG=2 : SURGICAL. Force the tag file to all-ones ONLY while a register-tag
-  //           memory op (CLDCAP/CSTCAP) is being checked in S_MEM. Checks 1..4
+  //           memory op (CLDCAP/CSTCAP) is being executed. Checks 1..4
   //           run normally (tags behave), but at step 5 the deref through the
   //           UNTAGGED pointer is (wrongly) allowed, the clobber store lands,
   //           and the sentinel readback mismatches -> FAIL. This isolates the
   //           enforcement (noose) path itself. Dropping +NEG returns to PASS.
-  always @(posedge clk) begin
-    if (!rst) begin
-      if (neg == 1) dut.u_core.reg_tag <= 32'hFFFF_FFFF;
-      else if (neg == 2 && dut.u_core.state == dut.u_core.S_EXEC
-                        && dut.u_core.is_capmem)
-        dut.u_core.reg_tag <= 32'hFFFF_FFFF;   // valid by the time S_MEM checks
-    end
-  end
+  wire [31:0] insn = dut.u_core.u_core.instr;
+  always @(negedge clk)
+    if (!rst && (neg == 1 || (neg == 2 && dut.u_core.u_core.state == dut.u_core.u_core.S_EXEC && insn[6:0] == 7'h0B &&
+                              insn[14:12] == 3'd7 && (insn[31:25] == 7'd1 || insn[31:25] == 7'd2))))
+      dut.u_core.u_cap.marks <= 32'hFFFF_FFFF;   // in S_EXEC: valid when the capability unit reads it
 
   integer cycle = 0;
   always @(posedge clk) begin

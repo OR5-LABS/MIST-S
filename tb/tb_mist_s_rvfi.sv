@@ -2,18 +2,17 @@
 // tb_mist_s_rvfi.sv — self-checking RVFI testbench for the MULTI-CYCLE MIST-S
 // capability-security core (mist_s_core).
 //
-//   vvp sim/tb_mist_s_rvfi +IMEM=programs/build/mist_s_smoke.hex
-//   vvp sim/tb_mist_s_rvfi +IMEM=... +NEG=<1..5>   (negative-control mode)
+//   run +IMEM=programs/build/mist_s_smoke.hex
+//   run +IMEM=... +NEG=<1..5>   (negative-control mode)
 //
-// mist_s retires at most ONE instruction per architectural event (S_WB commit
-// or S_TRAP take), so its RVFI is a single, exact channel — no multi-issue to
-// serialize. This TB reaches into dut.u_core.rvfi_* and asserts, over the WHOLE
+// MIST-S finishes at most ONE instruction per cycle, so its RVFI is a single,
+// exact channel — no multi-issue to serialize. This TB reaches into dut.u_core.rvfi_* and asserts, over the WHOLE
 // smoke run (hundreds of retires), the core riscv-formal invariants:
 //   (a) rvfi_order increments by exactly 1 on each rvfi_valid.
 //   (b) rvfi_rd_addr==0  =>  rvfi_rd_wdata==0.
-//   (c) PC continuity: prev.rvfi_pc_wdata == cur.rvfi_pc_rdata. mist_s models a
-//       capability-fault trap as a valid RVFI beat whose pc_wdata is the resume
-//       PC, so the chain stays continuous even across traps.
+//   (c) PC continuity: prev.rvfi_pc_wdata == cur.rvfi_pc_rdata. An
+//       instruction that traps is a valid beat whose pc_wdata is mtvec; for a
+//       refused access with CAP_TRAP=0 it is the next instruction.
 //   (d) rvfi_insn equals the instruction word actually at rvfi_pc_rdata in IMEM
 //       (the smoke is built -march=rv32im: every instr is a 4-byte word, so the
 //       expanded rvfi_insn == the raw IMEM word — no RVC expansion to model).
@@ -27,16 +26,17 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_mist_s_rvfi;
+module tb_mist_s_rvfi #(parameter bit CAP_TRAP = 1'b0);
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  mist_s_soc dut(
+  mist_s_soc #(.CAP_TRAP(CAP_TRAP)) dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
-    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
+    .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval),
+    .fault_valid(), .fault_cause(), .fault_pc(), .fault_addr()
   );
 
   string  imem_file; integer i, errors = 0, checked = 0;
@@ -51,19 +51,17 @@ module tb_mist_s_rvfi;
     rst = 1'b1; repeat (4) @(posedge clk); rst = 1'b0;
   end
 
-  // shorthand handles into the DUT's RVFI port
-  wire        v      = dut.u_core.rvfi_valid;
-  wire [63:0] order  = dut.u_core.rvfi_order;
-  wire [31:0] insn   = dut.u_core.rvfi_insn;
-  wire        trap   = dut.u_core.rvfi_trap;
-  wire [4:0]  rd_a   = dut.u_core.rvfi_rd_addr;
-  wire [31:0] rd_w   = dut.u_core.rvfi_rd_wdata;
-  wire [31:0] pc_r   = dut.u_core.rvfi_pc_rdata;
-  wire [31:0] pc_w   = dut.u_core.rvfi_pc_wdata;
-  wire [31:0] m_addr = dut.u_core.rvfi_mem_addr;
-  wire [3:0]  m_rm   = dut.u_core.rvfi_mem_rmask;
-  wire [3:0]  m_wm   = dut.u_core.rvfi_mem_wmask;
-  wire [31:0] m_wd   = dut.u_core.rvfi_mem_wdata;
+  // the RVFI port of the core, one cycle later: a store is in the memory then
+  logic        v = 1'b0, trap;
+  logic [63:0] order;
+  logic [31:0] insn, rd_w, pc_r, pc_w, m_addr, m_wd;
+  logic [4:0]  rd_a;
+  logic [3:0]  m_rm, m_wm;
+  always @(posedge clk) begin
+    v <= dut.u_core.rvfi_valid && !rst; order <= dut.u_core.rvfi_order; insn <= dut.u_core.rvfi_insn; trap <= dut.u_core.rvfi_trap;
+    rd_a <= dut.u_core.rvfi_rd_addr; rd_w <= dut.u_core.rvfi_rd_wdata; pc_r <= dut.u_core.rvfi_pc_rdata; pc_w <= dut.u_core.rvfi_pc_wdata;
+    m_addr <= dut.u_core.rvfi_mem_addr; m_rm <= dut.u_core.rvfi_mem_rmask; m_wm <= dut.u_core.rvfi_mem_wmask; m_wd <= dut.u_core.rvfi_mem_wdata;
+  end
 
   logic [63:0] expect_order = 64'd0;
   logic [31:0] prev_pc_wdata; logic have_prev = 1'b0;
@@ -82,7 +80,7 @@ module tb_mist_s_rvfi;
       else if (word_addr < 8192*4)
         dram_word = dut.imem[word_addr >> 2];
       else
-        dram_word = 32'h0;
+        dram_word = (word_addr == 32'h2000_0000) ? dut.tohost : 32'h0;
     end
   endfunction
 

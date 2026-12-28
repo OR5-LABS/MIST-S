@@ -1,8 +1,10 @@
 // fault_test.S - every kind of fault, in the order of sw/fault_test.expected
+#include "skip_trap.inc"
     .option norvc
     .section .text.init, "ax"
     .globl _start
 _start:
+    SKIP_TRAPS
     li   s1, 0x80000100
     li   t1, 8
     .insn r 0x0B, 0, 0, x0, s1, t1        // CSETBOUNDS: 8 bytes at s1
@@ -16,7 +18,7 @@ _start:
     addi a1, s1, 2
     lr.w a0, (a1)                         // misaligned
     amoswap.w a0, a0, (a1)
-    csrr a0, mstatus                      // not implemented
+    csrr a0, satp                         // not implemented
     .word 0xffffffff
     .half 0x0000, 0x0001                  // illegal compressed instruction, then c.nop
     ecall
