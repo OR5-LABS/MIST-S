@@ -1,6 +1,6 @@
 # MIST-S test report
 
-All results belong to RTL commit `345a14c`. The architecture tests, the proof, the long random runs and the planted bugs used the RTL of `c5f2460`; the
+All results belong to RTL commit `345a14c`; later commits change comments and the ID register `marchid`, which reads zero. The architecture tests, the proof, the long random runs and the planted bugs used the RTL of `c5f2460`; the
 two differ in the default value of `CAP_TRAP`, and every one of these tests sets this parameter itself.
 
 ## 1. Summary
