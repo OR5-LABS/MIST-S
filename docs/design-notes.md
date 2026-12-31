@@ -1,13 +1,59 @@
 # MIST-S design notes
 
-The scalar core is the MIST-ES core with atomics; the capability unit is a module of its own. The instructions are described in the
-[README](../README.md).
+The scalar core is the MIST-ES core with atomics; the capability unit is a module of its own.
+
+## Memory checking
+
+Software sets the bounds with `CSETBOUNDS`. From then on, every byte of a load, store or atomic must lie in
+`cap_base` ... `cap_base + cap_len - 1`, and in the address space; otherwise the access does not happen. After reset the
+bounds are base 0 and length `0xFFFF_FFFF`: everything except the last byte. The check applies to data accesses.
+
+The checks find mistakes such as a wrong index or a wrong length in trusted code: all code runs in Machine mode, and
+`CSETBOUNDS` sets the one pair of bounds that applies to the whole program.
+
+| Instruction | Encoding (custom-0, `funct3` / `funct7`) | Effect |
+| :--- | :---: | :--- |
+| `CSETBOUNDS rd, rs1, rs2` | 0 / 0 | Bounds become base `rs1`, length `rs2`, and valid; `rd` = old base |
+| `CGETBASE rd`, `CGETLEN rd`, `CGETTAG rd` | 1, 2, 3 / 0 | Read base, length and valid bit |
+| `CCHECK rd, rs1` | 4 / 0 | `rd` = 1 if the byte at `rs1` is inside the bounds, else 0; never refused |
+| `CCLEARTAG rd`, `CSETTAG rd` | 5, 6 / 0 | Clear or set the valid bit; while it is clear, every data access is refused; `rd` = old valid bit |
+| `CMKPTR rd, rs1` | 7 / 0 | `rd` = `rs1`, and `rd` is marked as a pointer; refused if the word at `rs1` is outside the bounds |
+| `CLDCAP rd, rs1` | 7 / 1 | Load a word through a marked pointer |
+| `CSTCAP rs2, rs1` | 7 / 2 | Store a word through a marked pointer |
+| `CGETREGTAG rd, rs1` | 7 / 3 | `rd` = 1 if `rs1` is marked as a pointer |
+
+Each register has a mark that says whether it holds a pointer made by `CMKPTR`. Every other instruction that
+writes the register removes the mark. `CLDCAP` and `CSTCAP` are refused if the pointer is not marked, not aligned
+or outside the bounds, so they catch an integer used as a pointer. Ordinary loads and stores check the
+bounds only. Marks belong to registers; memory holds plain words.
+
+### Refused accesses and traps
+
+A refused instruction reads and writes nothing, and the core takes an exception: `mcause` = 24, the first code for custom use,
+and `mtval` = address.
+
+The core also reports each instruction that was not executed for one clock cycle on `fault_valid`, `fault_cause`,
+`fault_pc` and `fault_addr`, for the system to act on, for example with a reset.
+
+| `fault_cause` | `mcause` | Meaning |
+| :---: | :---: | :--- |
+| 12 | 24 | Access outside the bounds, or `CLDCAP` / `CSTCAP` without a valid pointer |
+| 2 | 2 | Illegal instruction |
+| 3, 11 | 3, 11 | `EBREAK` (after a debugger has set `dcsr.ebreakm` it halts the core instead), `ECALL` |
+| 4, 6 | 4, 6 | Misaligned `LR`, misaligned `SC` or other atomic |
+
+A trap handler runs with the bounds of the program. If it uses memory, it must open them first and restore them at the
+end; `sw/trap_test.S` (check 9) shows this with one free register. A handler that saves and restores registers in memory
+removes their marks: it must read them with `CGETREGTAG` and set them again with `CMKPTR`.
+
+**Option without exception:** with the parameter `CAP_TRAP=0` a refused access does not trap. It still has no effect and is still
+reported on the fault outputs, and the program goes on with the next instruction. All other faults trap as before. The tests cover both values.
 
 ## Scalar core
 
 `shared/mist_es/rtl/mist_es_core.sv`: one instruction at a time, a fetch and an execute cycle for most instructions. Memories are
 synchronous: address in one cycle, data in the next. Interrupts are taken between instructions. The parameters `CAP` and
-`CAP_TRAP` connect the capability unit; with `CAP=0` the module is the one of the other cores of the family.
+`CAP_TRAP` connect the capability unit; with `CAP=0` it is formally equivalent to the scalar core of MIST-EP2 (`0014505`).
 
 ## Bounds check
 

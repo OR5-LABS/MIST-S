@@ -21,5 +21,5 @@ help:
 	@echo "  make debug        debug port"
 	@echo "  make rvfi         RVFI trace"
 	@echo "  make random       random programs against a model"
-	@echo "  make test         full regression check (expected.txt)"
+	@echo "  make test         all test scripts, compared with tests/expected.txt"
 	@echo "  make clean        remove simulation and build files"

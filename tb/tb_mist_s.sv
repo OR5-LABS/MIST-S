@@ -1,4 +1,4 @@
-// tb_mist_s.sv — smoke testbench for the MIST-S capability-security SoC.
+// tb_mist_s.sv — smoke testbench for the MIST-S SoC.
 //   run +IMEM=programs/build/mist_s_smoke.hex
 // tohost == 1 -> PASS, else FAIL.
 `timescale 1ns/1ps

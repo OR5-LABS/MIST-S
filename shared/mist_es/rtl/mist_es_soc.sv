@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_es_soc.sv — Minimal SoC wrapper for the multi-cycle MIST-ES core.
+// mist_es_soc.sv — SoC wrapper for the multi-cycle MIST-ES core.
 // Address map matches the family: IMEM @0, tohost @0x2000_0000, DRAM @0x8000_0000.
 //
 // Includes the RISC-V Debug Module + JTAG DTM (mist_es_debug). Drive the JTAG
@@ -19,7 +19,7 @@ module mist_es_soc
 `ifdef MIST_ES_SECURE
   parameter bit SECURE = 1'b1     // -DMIST_ES_SECURE -> User mode + PMP
 `else
-  parameter bit SECURE = 1'b0     // default: minimal machine-mode-only footprint
+  parameter bit SECURE = 1'b0     // default: Machine mode
 `endif
 )(
   input  logic              clk,

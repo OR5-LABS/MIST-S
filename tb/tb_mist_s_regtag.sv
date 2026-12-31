@@ -1,6 +1,6 @@
 // ============================================================================
-// tb_mist_s_regtag.sv — self-checking testbench for the REGISTER capability
-// tag deepening of mist_s_core.
+// tb_mist_s_regtag.sv — self-checking testbench for the pointer marks of
+// the registers in mist_s_core.
 //
 //   run +IMEM=programs/build/mist_s_regtag.hex
 //   run +IMEM=... +NEG=1   (negative control)

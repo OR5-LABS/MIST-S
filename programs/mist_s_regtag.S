@@ -1,7 +1,7 @@
 # ============================================================================
-# mist_s_regtag.S — directed test for REGISTER capability tags .
+# mist_s_regtag.S — directed test for the pointer marks of the registers.
 #
-# Deepening under test: a 1-bit tag per integer register (a 32-bit tag file
+# Under test: a 1-bit tag per integer register (a 32-bit tag file
 # shadowing x0..x31). New custom-0 (opcode 0x0B, funct3=7) ops, sub-decoded by
 # funct7:
 #   CMKPTR     rd, rs1  f7=0 : mint a TAGGED pointer in rd from the in-bounds
@@ -16,8 +16,8 @@
 # Tag propagation: CMKPTR SETS reg_tag[rd]; every other rd-writing op (incl. an
 # ordinary ADD, and CLDCAP itself) CLEARS reg_tag[rd].
 #
-# A capability fault SUPPRESSES the access and takes a precise trap that resumes
-# at the following instruction (capability bounds semantics).
+# A capability fault SUPPRESSES the access and takes a trap (CAP_TRAP=1), whose handler goes on
+# at the following instruction, or the program goes on directly (CAP_TRAP=0).
 #
 # tohost==1 -> PASS, tohost==2 -> FAIL.  Each mismatch jumps to `fail`.
 # ============================================================================

@@ -1,6 +1,6 @@
 // ============================================================================
-// tb_mist_s_rvfi.sv — self-checking RVFI testbench for the MULTI-CYCLE MIST-S
-// capability-security core (mist_s_core).
+// tb_mist_s_rvfi.sv — self-checking RVFI testbench for the multi-cycle MIST-S
+// core (mist_s_core).
 //
 //   run +IMEM=programs/build/mist_s_smoke.hex
 //   run +IMEM=... +NEG=<1..5>   (negative-control mode)
@@ -14,7 +14,7 @@
 //       instruction that traps is a valid beat whose pc_wdata is mtvec; for a
 //       refused access with CAP_TRAP=0 it is the next instruction.
 //   (d) rvfi_insn equals the instruction word actually at rvfi_pc_rdata in IMEM
-//       (the smoke is built -march=rv32im: every instr is a 4-byte word, so the
+//       (the smoke is built without compressed code: every instr is a 4-byte word, so the
 //       expanded rvfi_insn == the raw IMEM word — no RVC expansion to model).
 //   (e) on a committed store, rvfi_mem_wmask/addr/wdata reflect the write that
 //       actually landed in memory (cross-checked against the SoC data memory).

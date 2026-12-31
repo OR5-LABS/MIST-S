@@ -1,4 +1,4 @@
-// The capability instructions and the bounds check of MIST-S, which Spike does not have: a model of its own, byte by byte.
+// The capability instructions and the bounds check of MIST-S, added to Spike: a model of its own, byte by byte.
 #pragma once
 struct Cap {
   uint64_t base, len; bool valid, mark[32];

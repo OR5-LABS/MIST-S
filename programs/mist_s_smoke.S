@@ -1,7 +1,7 @@
 # mist_s_smoke.S — exercises the mist_s_core capability datapath.
 #
 # The capability {base,length} is an ARCHITECTURAL register INSIDE the core, and
-# every load/store is hardware bounds-checked in the MEM stage. custom-0
+# every load/store is hardware bounds-checked before the access. custom-0
 # (opcode 0x0B) instructions install/query the capability:
 #   CSETBOUNDS rd,rs1,rs2  f3=0 f7=0 : base<=rs1, len<=rs2, rd<=OLD base
 #   CGETBASE   rd          f3=1      : rd <= base
@@ -9,8 +9,9 @@
 #   CGETTAG    rd          f3=3      : rd <= cap_valid
 #   CCHECK     rd,rs1      f3=4      : rd <= (rs1 in [base,base+len)) ? 1 : 0
 #
-# An OOB load/store is SUPPRESSED (memory untouched) and takes a precise
-# capability-fault trap that resumes at the following instruction.
+# An OOB load/store is SUPPRESSED (memory untouched) and takes a trap
+# (CAP_TRAP=1), whose handler goes on at the following instruction. With CAP_TRAP=0
+# the program goes on directly.
 #
 # Checks (each mismatch -> `fail`, storing 2 to tohost):
 #   (0)  arithmetic + branch + M-extension self-check

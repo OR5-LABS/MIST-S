@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_es_pkg.sv — Shared types & constants for the MIST-ES RV32IMC core.
+// mist_es_pkg.sv — Shared types & constants for the MIST-ES core.
 //
 // Common datapath definitions used by the core and its leaf cells: XLEN,
 // opcode/funct encodings, the decoded control bundle, and the ALU / branch

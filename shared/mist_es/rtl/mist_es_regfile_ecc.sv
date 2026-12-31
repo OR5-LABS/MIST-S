@@ -3,8 +3,8 @@
 //
 // Drop-in for mist_es_regfile (same read/write ports) that protects every GPR
 // with a SECDED(39,32) Hamming code: single-bit storage errors are CORRECTED on
-// read, double-bit errors are DETECTED (flagged uncorrectable). This provides
-// register-file ECC hardening as a fault countermeasure.
+// read, double-bit errors are DETECTED (ecc_uerr). mist_es_core
+// uses the correction of single-bit errors.
 //
 //   ecc_cerr : a single-bit error was corrected on a read this cycle
 //   ecc_uerr : a double-bit (uncorrectable) error was detected on a read
@@ -27,7 +27,7 @@ module mist_es_regfile_ecc
   input  logic              we,
   input  logic [4:0]        wa,
   input  logic [XLEN-1:0]   wd,
-  output logic [38:0]       raw1,       // the stored code words, not corrected (see mist_es_secded_dec)
+  output logic [38:0]       raw1,       // the stored code words as they are (see mist_es_secded_dec)
   output logic [38:0]       raw2,
   output logic              ecc_cerr,   // single-bit error corrected (this read)
   output logic              ecc_uerr    // double-bit error detected (uncorrectable)

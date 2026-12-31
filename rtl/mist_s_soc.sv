@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_s_soc.sv — Minimal SoC for MIST-S.
+// mist_s_soc.sv — SoC with memories for the tests of MIST-S.
 // Address map matches the family: IMEM @0, tohost @0x2000_0000, DRAM @0x8000_0000.
 // ============================================================================
 `include "mist_es_pkg.sv"
