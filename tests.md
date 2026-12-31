@@ -274,18 +274,7 @@ Parts with `CAP_TRAP=1`:
 | Main round | 5.036 | 14.2.0 | All of this report | see section 1 |
 | Versions of Ubuntu 24.04, as on GitHub, fresh clone of `b574503` | 5.020 | 13.2 | Repository regression | 6 / 6 |
 
-## 13. Errors found and fixed
-
-| Error | Covered by | Fixed in |
-| :--- | :--- | :--- |
-| A word access could go past the end of the bounds | `cap_test.S`, proof | `53b8421` |
-| Accesses that wrap around the end of the address space passed | `cap_test.S`, proof | `53b8421` |
-| `CLDCAP` and `CSTCAP` with an unaligned pointer reached bytes before the bounds | `cap_test.S`, proof | `53b8421` |
-| A register written by the debugger stayed marked as a pointer | `run_debug.sh`, proof | `53b8421` |
-| Load data was taken too late | Random programs | `53b8421` |
-| Misaligned atomics and illegal codes were executed | `cap_test.S`, `trap_test.S` | `53b8421` |
-
-## 14. Reproducing the results
+## 13. Reproducing the results
 
 ```bash
 ./run_tests.sh                          # section 2: Verilator, Python and a RISC-V GCC
